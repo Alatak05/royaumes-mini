@@ -3,7 +3,7 @@ export const RANKS = ['C', 'B', 'A', 'S'], RANK_COL = ['#58d66d', '#3fa9ff', '#c
 export const TEAM = ['#2f8dff', '#ff4b4b'], TEAM_NAME = ['Bleus', 'Rouges'];
 export const LV_MAX = 15, LV_UP = .05, UP_BONUS = .08;
 export const xpNeed = l => 130 + l * 85;
-export const XP = [20, 80, 180, 500], GOLD = [45, 90, 180, 450], XP_HERO = 120;
+export const XP = [30, 120, 270, 750], GOLD = [65, 135, 270, 675], XP_HERO = 120;
 
 // Treize héros. rk : rang, cost : prix en or, réglé sur le taux de victoire de la classe contre toutes les autres (4500 × (taux - 17 %), plus cher pour le rang S). Tout le monde commence avec le premier.
 export const CLS = [
@@ -76,7 +76,7 @@ export const STAGES = [
   { farm: 'Poire au p\'tit déj', battle: 'La Guerre des Dieux', focus: 2, q: [8, 4, 2, 1], respawn: 11, horse: 2.6 },
 ];
 export const P = { COUNT: 0, FARM: 1, PREP: 2, INTRO: 3, FIGHT: 4, RESULT: 5, ASSAULT: 6, END: 7 };
-export const TIME = { COUNT: 4, FARM: 180, PREP: 12, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
+export const TIME = { COUNT: 4, FARM: 120, PREP: 12, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
 export const SHOP = [
   { n: 'Armes', d: '+8 % de dégâts pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'sword' },
   { n: 'Armures', d: '+8 % de vie pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'armor' },

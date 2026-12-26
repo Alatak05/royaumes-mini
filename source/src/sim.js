@@ -229,7 +229,7 @@ export class Sim {
     if (this.playing) for (const u of [...this.units.values()]) if (!isHero(u) && this.units.has(u.id) && (!this.frozen || u.own >= 0)) this.unit(u, dt);
     this.wildSpawn(dt);
     for (const l of this.later.splice(0)) { l.t -= dt; if (l.t <= 0) l.f(); else this.later.push(l); }
-    for (let i = this.shots.length - 1; i >= 0; i--) if (this.fly(this.shots[i], dt)) this.shots.splice(i, 1);
+    const L = this.shots; for (let i = L.length - 1; i >= 0; i--) if (this.fly(L[i], dt)) L.splice(i, 1); if (this.step === P.END) return; // un tir peut finir la partie
     for (const z of this.zones) { z.t -= dt; z.tick -= dt; const hit = z.tick <= 0; if (hit) z.tick = .5; for (const u of [...this.units.values()]) if (this.foe(z.src, u) && dist(u, z) < z.r + u.r * .5) { u.slow = .4; if (hit) this.hurt(u, z.dps * .5, z.src); } if (z.ally) for (const a of this.heroes) if (a.team === z.src.team && !a.dead && !a.out && dist(a, z) < z.r) a.guard = Math.max(a.guard, .3); }
     this.zones = this.zones.filter(z => z.t > 0);
     this.push(); this.gone = this.gone.filter(g => this.t - g[1] < 1.2);
