@@ -3,7 +3,7 @@ export const RANKS = ['C', 'B', 'A', 'S'], RANK_COL = ['#58d66d', '#3fa9ff', '#c
 export const TEAM = ['#2f8dff', '#ff4b4b'], TEAM_NAME = ['Bleus', 'Rouges'];
 export const LV_MAX = 15, LV_UP = .05, UP_BONUS = .08;
 export const xpNeed = l => 130 + l * 85;
-export const XP = [30, 120, 270, 750], GOLD = [65, 135, 270, 675], XP_HERO = 120;
+export const XP = [30, 120, 270, 750], GOLD = [80, 160, 320, 800], XP_HERO = 120;
 
 // Treize héros. rk : rang, cost : prix en or, réglé sur le taux de victoire de la classe contre toutes les autres (4500 × (taux - 17 %), plus cher pour le rang S). Tout le monde commence avec le premier.
 export const CLS = [

@@ -17,11 +17,11 @@ export class Sim {
   constructor(seats) {
     this.t = 0; this.units = new Map(); this.next = 10; this.evs = []; this.evId = 1; this.shots = []; this.zones = []; this.later = [];
     this.stage = 0; this.step = P.COUNT; this.left = TIME.COUNT; this.winner = -1; this.spawnT = 0; this.bossCame = false;
-    this.teams = [0, 1].map(() => ({ gold: 0, up: [0, 0, 0, 0], wins: 0, boss: 0 })); this.sent = new Map(); this.gone = [];
+    this.teams = [0, 1].map(() => ({ up: [0, 0, 0, 0], wins: 0, boss: 0 })); this.sent = new Map(); this.gone = [];
     const n = [0, 0];
     this.heroes = seats.map((s, i) => {
       const slot = n[s.team]++;
-      const h = { id: i, pid: s.pid, team: s.team, slot, cls: 0, has: 1, lvl: 1, xp: 0, x: base(s.team).x, y: slot ? 2 : -2, ang: s.team ? Math.PI : 0, an: 0, sup: 0, cdA: 0, cdS: 0, cdR: 0, roll: 0, stun: 0, slow: 0, frog: 0, guard: 0, titan: 0, invul: 0, hid: 0, dead: 0, out: 0, tp: 1, k: 0, d: 0, dmgOut: 0, goldOut: 0, regen: 0, seen: -9, inp: null, casts: new Set(), br: { t: R(), goal: null, str: 1 }, mx: 0, my: 0, r: .6 };
+      const h = { id: i, pid: s.pid, team: s.team, slot, cls: 0, has: 1, lvl: 1, xp: 0, x: base(s.team).x, y: slot ? 2 : -2, ang: s.team ? Math.PI : 0, an: 0, sup: 0, cdA: 0, cdS: 0, cdR: 0, roll: 0, stun: 0, slow: 0, frog: 0, guard: 0, titan: 0, invul: 0, hid: 0, dead: 0, out: 0, tp: 1, k: 0, d: 0, dmgOut: 0, gold: 0, goldOut: 0, regen: 0, seen: -9, inp: null, casts: new Set(), br: { t: R(), goal: null, str: 1 }, mx: 0, my: 0, r: .6 };
       h.mhp = h.hp = this.hpMax(h); h.r = CLS[h.cls].r; this.units.set(i, h); return h;
     });
     this.hearts = [0, 1].map(t => { const u = this.mk('coeur', t, t ? HEART_X : -HEART_X, 0, { id: 4 + t }); return u; });
@@ -63,6 +63,7 @@ export class Sim {
     if (u.key === 'coeur') { const h = src && src.own < 0 && !isHero(src); n *= h ? 1 : .55; }
     n = Math.max(1, Math.round(n)); const real = Math.min(n, u.hp); u.hp -= n; u.hurt = this.t;
     const h = src ? isHero(src) ? src : src.own >= 0 ? this.heroes[src.own] : null : null;
+    if (h && u.team === 2) (u.by ||= {})[h.id] = this.t;
     if (h) { h.dmgOut += real; h.sup = Math.min(100, h.sup + n / (CLS[h.cls].atk.dmg * this.mult(h)) * (isHero(src) ? 5 : 1.6)); if (u.team === 2 && (!u.tgt || R() < .15)) u.tgt = src; }
     this.ev('d', u.id, n, h ? h.id : -1);
     if (u.hp <= 0) this.die(u, src, h);
@@ -87,7 +88,9 @@ export class Sim {
     const k = K[u.key];
     if (k.split) for (const s of [-1, 1]) { const g = this.mk(k.split, 2, u.x + s, u.y); g.tgt = u.tgt; }
     if (h && u.team === 2) {
-      if (!k.extra || k.rk) { this.teams[h.team].gold += GOLD[k.rk]; h.goldOut += GOLD[k.rk]; this.ev('g', +u.x.toFixed(1), +u.y.toFixed(1), GOLD[k.rk], h.team); }
+      if (!k.extra || k.rk) { // L'or va à celui qui tue ; il est partagé en deux si le coéquipier a frappé le monstre dans les 6 dernières secondes.
+        const who = this.heroes.filter(a => a === h || (a.team === h.team && this.t - (u.by?.[a.id] ?? -9) < 6)), n = Math.round(GOLD[k.rk] / who.length); for (const a of who) { a.gold += n; a.goldOut += n; this.ev('g', +u.x.toFixed(1), +u.y.toFixed(1), n, a.id); }
+      }
       const xp = k.extra ? 6 : XP[k.rk]; this.gain(h, xp);
       for (const a of this.heroes) if (a !== h && a.team === h.team && !a.dead && dist(a, u) < 14) this.gain(a, xp * .8);
     } else if (h && K[u.key].army) this.gain(h, u.key === 'cheval' ? 150 : 30);
@@ -145,8 +148,8 @@ export class Sim {
   // ---------- achats et objets ----------
   atHome(h) { return this.step === P.PREP || (this.step !== P.END && !this.frozen && !h.dead && Math.abs(h.x - (h.team ? 1 : -1) * HEART_X) < 10 && Math.abs(h.y) < 8); }
   buy(h, i) {
-    const t = this.teams[h.team], c = SHOP[i]?.cost[t.up[i]]; if (!c || t.gold < c || !this.atHome(h) || (i === 3 && this.step !== P.FARM && this.step !== P.ASSAULT)) return false;
-    t.gold -= c; t.up[i]++; this.ev('b', h.id, i, t.up[i]);
+    const t = this.teams[h.team], c = SHOP[i]?.cost[t.up[i]]; if (!c || h.gold < c || !this.atHome(h) || (i === 3 && this.step !== P.FARM && this.step !== P.ASSAULT)) return false;
+    h.gold -= c; t.up[i]++; this.ev('b', h.id, i, t.up[i]);
     if (i === 1) for (const a of this.heroes) if (a.team === h.team) this.refresh(a);
     if (i === 2) { const H = this.hearts[h.team]; H.mhp = Math.round(K.coeur.hp * (1 + .15 * t.up[2])); H.hp = Math.min(H.mhp, H.hp + H.mhp * .35 | 0); }
     if (i === 3) this.army(h.team, STAGES[this.stage].horse * .8, 2);
@@ -154,8 +157,8 @@ export class Sim {
   }
   // Une classe payée reste à toi : tu peux y revenir gratuitement au château.
   become(h, i) {
-    const c = CLS[i], t = this.teams[h.team], paid = !(h.has >> i & 1); if (!c || i === h.cls || !this.atHome(h) || (paid && t.gold < c.cost)) return false;
-    if (paid) { t.gold -= c.cost; h.has |= 1 << i; } h.cls = i; h.whirl = h.rage = h.titan = h.hid = 0; for (const u of [...this.units.values()]) if (u.own === h.id && u.key) this.drop(u);
+    const c = CLS[i], paid = !(h.has >> i & 1); if (!c || i === h.cls || !this.atHome(h) || (paid && h.gold < c.cost)) return false;
+    if (paid) { h.gold -= c.cost; h.has |= 1 << i; } h.cls = i; h.whirl = h.rage = h.titan = h.hid = 0; for (const u of [...this.units.values()]) if (u.own === h.id && u.key) this.drop(u);
     this.refresh(h); this.ev('c', h.id, i, paid ? 1 : 0); return true;
   }
   // ---------- attaques des héros ----------
@@ -354,13 +357,12 @@ export class Sim {
     }
   }
   plan(h, c, B) {
-    const team = this.teams[h.team], mates = this.heroes.some(a => a.team === h.team && a.human), save = this.stage === 3 && this.step === P.FARM && !this.heroes.some(a => a.team === h.team && rankOf(a.cls) === 3); // Dernière étape : l'équipe économise pour le Roi.
-    // Avec un humain dans l'équipe, un bot ne touche pas aux améliorations et ne s'achète une classe que si la caisse reste bien remplie.
+    const team = this.teams[h.team], save = this.stage === 3 && this.step === P.FARM && rankOf(h.cls) < 3; // Dernière étape : chacun économise pour le Roi.
     if ((this.step === P.PREP || (this.step === P.FARM && this.atHome(h))) && this.t - (B.buy || 0) > 2) {
-      const purse = mates ? team.gold * .35 : team.gold, up = CLS.map((c, i) => i).filter(i => CLS[i].rk > rankOf(h.cls) && CLS[i].cost <= purse), top = Math.max(...up.map(rankOf));
+      const up = CLS.map((c, i) => i).filter(i => CLS[i].rk > rankOf(h.cls) && CLS[i].cost <= h.gold), top = Math.max(...up.map(rankOf));
       if (up.length) { B.buy = this.t; this.become(h, pick(up.filter(i => rankOf(i) === top))); return void (B.t = 0); }
     }
-    if (this.step === P.PREP || (this.step === P.FARM && this.atHome(h))) if (!mates && !save && this.t - (B.buy || 0) > 2) { B.buy = this.t; const opts = [0, 1, 2, 3].filter(i => SHOP[i].cost[team.up[i]] <= team.gold); const H = this.hearts[h.team]; if (opts.length) this.buy(h, H.hp < H.mhp * .5 && opts.includes(2) ? 2 : pick(opts)); }
+    if (this.step === P.PREP || (this.step === P.FARM && this.atHome(h))) if (!save && this.t - (B.buy || 0) > 2) { B.buy = this.t; const opts = [0, 1, 2, 3].filter(i => SHOP[i].cost[team.up[i]] <= h.gold); const H = this.hearts[h.team]; if (opts.length) this.buy(h, H.hp < H.mhp * .5 && opts.includes(2) ? 2 : pick(opts)); }
     if (this.step === P.FIGHT) { let b = null, s = 1e9; for (const u of this.units.values()) if (this.foe(h, u) && !(this.hidden(u, h) && dist(u, h) > 9)) { const v = dist(h, u) + (isHero(u) ? u.hp / u.mhp * 4 : 3); if (v < s) { s = v; b = u; } } B.goal = b ? { u: b } : null; return; }
     if (!this.playing) return void (B.goal = null);
     const low = h.hp / h.mhp, b0 = base(h.team), mine = this.hearts[h.team];
@@ -371,7 +373,7 @@ export class Sim {
     let sg = null, sd = 1e9; for (const u of this.units.values()) if (u.key && K[u.key].army && u.team !== h.team && dist(u, mine) < 40) { const d = dist(u, h) - (u.key === 'cheval' ? 6 : 0); if (d < sd) { sd = d; sg = u; } }
     if (sg && (this.step === P.ASSAULT || h.slot === 0 || dist(sg, mine) < 14)) return void (B.goal = { u: sg });
     if (this.step === P.ASSAULT) { const H = this.hearts[1 - h.team], hs = [...this.units.values()].find(u => u.team === h.team && u.key === 'cheval'); if (hs && dist(hs, H) > 12) return void (B.goal = { k: 'go', x: hs.x + (h.team ? -2 : 2), y: hs.y + (h.slot ? 2.5 : -2.5) }); return void (B.goal = { u: H }); }
-    if (!mates && team.gold > (save ? 5000 : 2200) && this.left > 25) return void (B.goal = { k: 'go', x: b0.x, y: 0 });
+    if (h.gold > (save ? 5000 : 1800) && this.left > 25) return void (B.goal = { k: 'go', x: b0.x, y: 0 });
     const boss = this.step === P.FARM && [...this.units.values()].find(u => u.key === 'boss'); // Les bots y vont à la fin du farm, ou dès qu'un coéquipier l'attaque.
     if (boss && low > .5 && (this.left < 70 || boss.hp < boss.mhp * .35 || this.heroes.some(a => a !== h && a.team === h.team && !a.dead && dist(a, boss) < 9))) return void (B.goal = { u: boss });
     let best = null, bs = -1e9; const power = c.atk.dmg / c.atk.cd * this.mult(h);
@@ -380,20 +382,20 @@ export class Sim {
   }
 
   // ---------- état envoyé aux téléphones ----------
-  packHero(h) { return [h.cls, h.lvl, h.lvl >= LV_MAX ? 100 : h.xp / xpNeed(h.lvl) * 100 | 0, Math.ceil(h.hp), h.mhp, Math.round(h.x * 50), Math.round(h.y * 50), Math.round((this.t - (h.lastFire || -9) < .35 ? h.fireAng ?? h.ang : h.ang) * 50), h.an, Math.ceil(h.cdS * 10), h.sup | 0, flags(h) | (h.human ? 256 : 0), Math.ceil(h.dead * 10), h.tp, h.k, h.d, h.dmgOut | 0, h.goldOut, h.has]; }
+  packHero(h) { return [h.cls, h.lvl, h.lvl >= LV_MAX ? 100 : h.xp / xpNeed(h.lvl) * 100 | 0, Math.ceil(h.hp), h.mhp, Math.round(h.x * 50), Math.round(h.y * 50), Math.round((this.t - (h.lastFire || -9) < .35 ? h.fireAng ?? h.ang : h.ang) * 50), h.an, Math.ceil(h.cdS * 10), h.sup | 0, flags(h) | (h.human ? 256 : 0), Math.ceil(h.dead * 10), h.tp, h.k, h.d, h.dmgOut | 0, h.goldOut, h.has, h.gold]; }
   packUnit(u) { return [u.id, K[u.key].i, u.team, Math.round(u.x * 20), Math.round(u.y * 20), Math.ceil(u.hp), u.mhp, Math.round(u.ang * 20), u.an, flags(u), u.own]; }
   // track : garde en mémoire ce qui est déjà parti, pour n'envoyer ensuite que ce qui change.
   snap(full, evs = [], track = true) {
     const u = []; for (const x of this.units.values()) if (!isHero(x)) { const p = this.packUnit(x); if (track) { const s = p.join(); if (!full && this.sent.get(x.id) === s) continue; this.sent.set(x.id, s); } u.push(p); }
     if (track) for (const g of this.gone) this.sent.delete(g[0]);
-    return { t: +this.t.toFixed(3), F: full ? 1 : 0, p: [this.stage, this.step, +this.left.toFixed(1), this.winner], g: this.teams.map(t => [t.gold, t.wins, ...t.up, Math.ceil(t.boss)]), h: this.heroes.map(h => this.packHero(h)), u, x: this.gone.map(g => g[0]), z: this.zones.map(z => [z.id, z.look, +z.x.toFixed(1), +z.y.toFixed(1), z.r, z.src.team]), v: evs };
+    return { t: +this.t.toFixed(3), F: full ? 1 : 0, p: [this.stage, this.step, +this.left.toFixed(1), this.winner], g: this.teams.map(t => [t.wins, ...t.up, Math.ceil(t.boss)]), h: this.heroes.map(h => this.packHero(h)), u, x: this.gone.map(g => g[0]), z: this.zones.map(z => [z.id, z.look, +z.x.toFixed(1), +z.y.toFixed(1), z.r, z.src.team]), v: evs };
   }
   // Un autre téléphone reprend la partie à partir du dernier état reçu.
   static restore(seats, V) {
     const s = new Sim(seats); for (const id of [...s.units.keys()]) if (id > 5) s.units.delete(id);
     s.t = V.t; s.evId = V.lastEv + 50; [s.stage, s.step, s.left, s.winner] = V.p; s.waveT = 10;
-    V.g.forEach((g, i) => { s.teams[i] = { gold: g[0], wins: g[1], up: g.slice(2, 6), boss: g[6] }; });
-    V.heroes.forEach((v, i) => { const h = s.heroes[i]; Object.assign(h, { cls: v.cls, has: v.has, lvl: v.lvl, x: v.x, y: v.y, tp: v.tp, k: v.k, d: v.d, dmgOut: v.dmgOut, goldOut: v.gold, sup: v.sup, cdS: v.cdS, dead: v.dead, out: v.fl & 128 ? 1 : 0, r: CLS[v.cls].r }); h.mhp = s.hpMax(h); h.hp = h.dead || h.out ? 0 : Math.min(h.mhp, Math.max(1, v.hp)); h.xp = v.xp / 100 * xpNeed(v.lvl); });
+    V.g.forEach((g, i) => { s.teams[i] = { wins: g[0], up: g.slice(1, 5), boss: g[5] }; });
+    V.heroes.forEach((v, i) => { const h = s.heroes[i]; Object.assign(h, { cls: v.cls, has: v.has, lvl: v.lvl, x: v.x, y: v.y, tp: v.tp, k: v.k, d: v.d, dmgOut: v.dmgOut, gold: v.purse, goldOut: v.gold, sup: v.sup, cdS: v.cdS, dead: v.dead, out: v.fl & 128 ? 1 : 0, r: CLS[v.cls].r }); h.mhp = s.hpMax(h); h.hp = h.dead || h.out ? 0 : Math.min(h.mhp, Math.max(1, v.hp)); h.xp = v.xp / 100 * xpNeed(v.lvl); });
     for (const v of V.units.values()) { const k = KN[v.kind]; if (k === 'coeur') { const H = s.hearts[v.team]; H.hp = v.hp; H.mhp = v.mhp; continue; } const u = s.mk(k, v.team, v.x, v.y, { id: v.id, own: v.own, mh: v.mhp / K[k].hp, md: v.own >= 0 || K[k].army ? v.mhp / K[k].hp : 1 }); u.hp = v.hp; s.next = Math.max(s.next, v.id + 1000); }
     s.bossCame = s.stage > BOSS.stage || s.teams.some(t => t.boss > 0) || [...s.units.values()].some(u => u.key === 'boss') || (s.stage === BOSS.stage && (s.step !== P.FARM || s.left < TIME.FARM - BOSS.after)); return s;
   }
