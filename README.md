@@ -1,0 +1,15 @@
+# Royaumes des Dômes Mini
+
+Jeu mobile en 2 contre 2, dans le navigateur. Quatre étapes : 3 min de farm, puis un combat dans l'arène.
+
+- `src/data.js` : tous les chiffres (héros, monstres, prix, durées)
+- `src/map.js` : la carte, dessinée en texte, et les déplacements
+- `src/sim.js` : les règles et les bots, sans affichage
+- `src/models.js`, `src/render.js` : personnages et affichage 3D (three.js)
+- `src/net.js` : liaison entre téléphones (WebRTC, sinon deux relais MQTT publics)
+- `src/main.js` : commandes, salon, écrans
+- `node build.mjs` fabrique `site/` (à mettre en ligne) et `solo/` (essai contre des bots)
+- `node tests/multi.mjs` : partie à 4 téléphones simulés (`MODE=relais` pour couper WebRTC)
+
+Un téléphone (l'hôte) calcule la partie ; s'il part, un autre reprend avec l'état reçu.
+Police Lilita One (OFL), QR code par Kazuhiko Arase (MIT), three.js (MIT).

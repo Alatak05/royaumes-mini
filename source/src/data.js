@@ -1,0 +1,75 @@
+// Toutes les valeurs du jeu. Rangs : 0 = C, 1 = B, 2 = A, 3 = S.
+export const RANKS = ['C', 'B', 'A', 'S'], RANK_COL = ['#58d66d', '#3fa9ff', '#c86bff', '#ffc928'];
+export const TEAM = ['#2f8dff', '#ff4b4b'], TEAM_NAME = ['Bleus', 'Rouges'];
+export const LV_MAX = 15, LV_UP = .05, UP_BONUS = .08;
+export const xpNeed = l => 130 + l * 85;
+export const XP = [20, 80, 180, 500], GOLD = [45, 90, 180, 450], XP_HERO = 120;
+
+// Neuf héros différents, trois par rang. cls = rang * 3 + place.
+export const CLS = [
+  { n: 'Chevalier', role: 'Solide, au contact', hp: 3500, spd: 5.7, r: .62, col: '#c9d3e0', atk: { k: 'melee', dmg: 320, cd: .62, range: 2.7, arc: 1.15 },
+    s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 520, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 5, heal: .3 } },
+  { n: 'Magicien', role: 'Explosions à distance', hp: 2200, spd: 5.9, r: .55, col: '#ff7a2f', atk: { k: 'shot', dmg: 350, cd: .68, range: 8.5, v: 17, look: 0 },
+    s: { n: 'Boule de feu', d: 'Explose en touchant', cd: 6, k: 'shot', dmg: 900, range: 10, v: 14, look: 1, splash: 2.6, r: .5 }, u: { n: 'Givre', d: 'Gèle tout autour de toi', k: 'nova', r: 5, dmg: 700, stun: 2 } },
+  { n: 'Archer', role: 'Tire très loin', hp: 2300, spd: 6.1, r: .55, col: '#4fbf4a', atk: { k: 'shot', dmg: 290, cd: .55, range: 10.5, v: 24, look: 5 },
+    s: { n: 'Rafale', d: '6 flèches en éventail', cd: 6, k: 'shot', dmg: 300, range: 9.5, v: 23, look: 5, count: 6, fan: .13 }, u: { n: 'Pluie de flèches', d: 'Une zone reste sous les flèches', k: 'zone', range: 10, r: 3.6, t: 4, dps: 640, look: 1 } },
+  { n: 'Nécromancien', role: 'Invoque des squelettes', hp: 2900, spd: 5.9, r: .55, col: '#7dff6b', atk: { k: 'shot', dmg: 390, cd: .7, range: 8, v: 15, look: 6 },
+    s: { n: 'Squelettes', d: 'Appelle 3 squelettes', cd: 11, k: 'sum', pet: 'squel', count: 3 }, u: { n: 'Armée des morts', d: '6 squelettes d\'un coup', k: 'sum', pet: 'squel', count: 6 } },
+  { n: 'Ninja', role: 'Rapide et sournois', hp: 3300, spd: 6.7, r: .55, col: '#5b4bff', atk: { k: 'melee', dmg: 260, cd: .36, range: 2.4, arc: 1 },
+    s: { n: 'Lame éclair', d: 'Traverse les ennemis', cd: 5, k: 'dash', dist: 7.5, dmg: 850, stun: 0 }, u: { n: 'Ombre', d: 'Invisible 5 s, prochain coup ×4', k: 'stealth', t: 5, mul: 4 } },
+  { n: 'Tank', role: 'Gros chevalier, encaisse tout', hp: 4600, spd: 5.5, r: .78, col: '#7f93b5', atk: { k: 'melee', dmg: 330, cd: .8, range: 2.9, arc: 1.3 },
+    s: { n: 'Provocation', d: 'Étourdit et attire les monstres sur toi', cd: 8, k: 'taunt', r: 4.5, dmg: 350, stun: .8, t: 1.2 }, u: { n: 'Mur d\'acier', d: 'Soigne et protège toute l\'équipe 5 s', k: 'wall', r: 9, t: 5, heal: .2 } },
+  { n: 'Géant', role: 'Énorme, écrase tout', hp: 6400, spd: 5.6, r: .85, col: '#d98c4a', atk: { k: 'melee', dmg: 680, cd: .78, range: 3.3, arc: 1.3 },
+    s: { n: 'Séisme', d: 'Saute et écrase la zone', cd: 7, k: 'jump', range: 7.5, r: 3.3, dmg: 1250, stun: .7 }, u: { n: 'Colère du titan', d: 'Grandit 8 s, dégâts +50 %', k: 'titan', t: 8, heal: .25 } },
+  { n: 'Archimage', role: 'Foudre et météore', hp: 3500, spd: 6, r: .58, col: '#5fd8ff', atk: { k: 'shot', dmg: 640, cd: .7, range: 9, v: 18, look: 4, splash: 1.5 },
+    s: { n: 'Éclair', d: 'Saute sur 4 ennemis', cd: 6, k: 'chain', range: 9, dmg: 1050, hops: 4 }, u: { n: 'Météore', d: 'Énorme explosion', k: 'meteor', range: 9, r: 4, dmg: 3000, wait: .9, stun: .5 } },
+  { n: 'Dragonnier', role: 'Crache le feu', hp: 4700, spd: 5.9, r: .65, col: '#ff4d3d', atk: { k: 'melee', dmg: 340, cd: .4, range: 5, arc: .5, fire: 1 },
+    s: { n: 'Lance ardente', d: 'Traverse et brûle en ligne', cd: 6, k: 'shot', dmg: 1200, range: 11, v: 20, look: 1, r: .7, pierce: 1 }, u: { n: 'Dragon', d: 'Ton dragon combat avec toi', k: 'sum', pet: 'dragon', count: 1 } },
+];
+export const rankOf = c => c / 3 | 0;
+
+// Monstres, alliés et armée. b : biome (0 forêt, 1 volcan). rk : rang.
+export const K = {
+  champi: { n: 'Champignon', b: 0, rk: 0, hp: 950, dmg: 150, cd: 1.3, reach: 1.1, spd: 2.9, r: .6, ag: 6.5, h: 1.4 },
+  gobelin: { n: 'Gobelin lanceur', b: 0, rk: 0, hp: 800, dmg: 130, cd: 1.7, range: 7, v: 9, look: 8, spd: 3.3, r: .5, ag: 8, h: 1.4 },
+  ours: { n: 'Ours', b: 0, rk: 1, hp: 3300, dmg: 300, cd: 1.3, reach: 1.4, spd: 4.1, r: .95, ag: 8, h: 1.9, sp: { k: 'charge', cd: 8, dmg: 480, dist: 7, w: .7 } },
+  magebois: { n: 'Magicien des bois', b: 0, rk: 1, hp: 2400, dmg: 330, cd: 1.9, range: 8.5, v: 9, look: 9, spd: 3, r: .55, ag: 9.5, h: 2 },
+  arbre: { n: 'Grand arbre', b: 0, rk: 2, hp: 8800, dmg: 520, cd: 1.7, reach: 2.4, spd: 2.5, r: 1.3, ag: 9, h: 4, sp: { k: 'line', cd: 7, dmg: 780, len: 9, wd: 1.3, w: .9 } },
+  spectre: { n: 'Spectre', b: 0, rk: 2, hp: 5600, dmg: 440, cd: 1.1, reach: 1.4, spd: 4.8, r: .6, ag: 6, h: 2.1 },
+  golem: { n: 'Golem de pierre', b: 0, rk: 3, hp: 19000, dmg: 640, cd: 2, range: 11, v: 11, look: 10, spd: 2.6, r: 1.8, ag: 12, h: 4.4, splash: 1.8, split: 'golemin', sp: { k: 'slam', cd: 7, dmg: 1000, rad: 5, w: .9 } },
+  golemin: { n: 'Petit golem', b: 0, rk: 1, hp: 3600, dmg: 330, cd: 1.4, reach: 1.3, spd: 3.6, r: .9, ag: 12, h: 2, extra: 1 },
+  diablotin: { n: 'Diablotin', b: 1, rk: 0, hp: 900, dmg: 140, cd: 1.1, reach: 1.1, spd: 3.8, r: .5, ag: 7, h: 1.3 },
+  sqarcher: { n: 'Squelette archer', b: 1, rk: 0, hp: 780, dmg: 140, cd: 1.7, range: 7.5, v: 12, look: 5, spd: 3, r: .5, ag: 8.5, h: 1.6 },
+  scorpion: { n: 'Scorpion', b: 1, rk: 1, hp: 2700, dmg: 200, cd: 1.9, range: 7.5, v: 10, look: 11, poison: 90, spd: 3.6, r: .95, ag: 8.5, h: 1.3 },
+  golave: { n: 'Golem de lave', b: 1, rk: 1, hp: 3900, dmg: 340, cd: 1.6, reach: 1.7, spd: 2.6, r: 1.05, ag: 7.5, h: 2.4, sp: { k: 'slam', cd: 8, dmg: 460, rad: 3.2, w: .8 } },
+  troll: { n: 'Troll rouge', b: 1, rk: 2, hp: 8400, dmg: 540, cd: 1.4, reach: 1.9, spd: 5, r: 1.1, ag: 9, h: 3, sp: { k: 'charge', cd: 9, dmg: 720, dist: 8, w: .75 } },
+  necro: { n: 'Nécromancien', b: 1, rk: 2, hp: 5400, dmg: 420, cd: 1.9, range: 9, v: 10, look: 6, spd: 3, r: .6, ag: 10, h: 2.1, sp: { k: 'sum', cd: 13, pet: 'zombie', count: 4, w: .8 } },
+  zombie: { n: 'Zombie', b: 1, rk: 0, hp: 600, dmg: 120, cd: 1.3, reach: 1, spd: 2.9, r: .5, ag: 10, h: 1.6, extra: 1, life: 25 },
+  chevalier: { n: 'Chevalier noir', b: 1, rk: 3, hp: 17500, dmg: 620, cd: 1.1, reach: 2.2, spd: 5.4, r: 1.1, ag: 11, h: 3, sp: { k: 'charge', cd: 6, dmg: 1050, dist: 10, w: .65 } },
+  // Alliés invoqués (chiffres de base, puis bonus du maître)
+  squel: { n: 'Squelette', pet: 1, hp: 950, dmg: 165, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 18 },
+  dragon: { n: 'Dragon', pet: 1, hp: 6500, dmg: 620, cd: 1.1, range: 7.5, v: 15, look: 1, splash: 2, spd: 6.3, r: 1.2, ag: 10, h: 2.6, life: 18 },
+  // Armée du vainqueur
+  soldat: { n: 'Soldat', army: 1, hp: 1600, dmg: 170, cd: 1, reach: 1.4, spd: 2.7, r: .5, ag: 7, h: 1.7 },
+  cheval: { n: 'Cheval de bois', army: 1, walls: 1, hp: 12500, dmg: 1000, cd: 1.8, reach: 1.9, spd: 2.4, r: 1.4, ag: 0, h: 3.6 },
+  coeur: { n: 'Cœur', hp: 22000, dmg: 260, cd: .9, range: 9, v: 18, look: 7, spd: 0, r: 1.5, ag: 9, h: 3.2 },
+};
+export const KN = Object.keys(K); KN.forEach((k, i) => { K[k].i = i; K[k].key = k; });
+
+// Quatre étapes, comme dans la version Mytho : farm, puis combat d'équipe dans l'arène.
+export const STAGES = [
+  { farm: 'Baby Jo en approche', battle: 'La Bataille de Baby Jo', drop: 0, q: [8, 1, 0, 0], respawn: 5, horse: 1 },
+  { farm: 'Testo en approche', battle: 'La Bataille des Hommes', drop: 1, q: [8, 4, 0, 0], respawn: 7, horse: 1.35 },
+  { farm: 'JawLine en approche', battle: 'La Bataille des Giga Chad', drop: 2, q: [8, 4, 2, 0], respawn: 9, horse: 1.8 },
+  { farm: 'Poire au p\'tit déj', battle: 'La Guerre des Dieux', drop: 2, q: [8, 4, 2, 1], respawn: 11, horse: 2.6 },
+];
+export const P = { COUNT: 0, FARM: 1, PREP: 2, INTRO: 3, FIGHT: 4, RESULT: 5, ASSAULT: 6, END: 7 };
+export const TIME = { COUNT: 4, FARM: 180, PREP: 12, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
+export const SHOP = [
+  { n: 'Armes', d: '+8 % de dégâts pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'sword' },
+  { n: 'Armures', d: '+8 % de vie pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'armor' },
+  { n: 'Château', d: 'Cœur réparé et +15 % de vie', cost: [600, 1200, 1900, 2800, 3800], ic: 'castle' },
+  { n: 'Cheval de bois', d: 'Attaque le Cœur ennemi', cost: [1200, 1600, 2100, 2700, 3400], ic: 'horse' },
+];
+// Apparence des tirs : couleur, taille, allongement.
+export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3]];
