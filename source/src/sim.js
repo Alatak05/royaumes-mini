@@ -1,6 +1,6 @@
 // La partie : tout est décidé ici, sur un seul téléphone (l'hôte). Aucun affichage, donc testable sous Node.
 import { cellAt, solid, inBush, biomeOf, collide, steer, clearShot, ARENA, HEART_X, X0, Y0, T, COLS, MAP_ROWS, grid } from './map.js';
-import { CLS, K, KN, STAGES, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, rankOf } from './data.js';
+import { CLS, K, KN, STAGES, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, rankOf } from './data.js';
 
 const R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const pick = a => a[R() * a.length | 0];
@@ -21,7 +21,7 @@ export class Sim {
     const n = [0, 0];
     this.heroes = seats.map((s, i) => {
       const slot = n[s.team]++;
-      const h = { id: i, pid: s.pid, team: s.team, slot, cls: s.cls, lvl: 1, xp: 0, x: base(s.team).x, y: slot ? 2 : -2, ang: s.team ? Math.PI : 0, an: 0, sup: 0, cdA: 0, cdS: 0, stun: 0, slow: 0, frog: 0, guard: 0, titan: 0, invul: 0, hid: 0, dead: 0, out: 0, tp: 1, k: 0, d: 0, dmgOut: 0, goldOut: 0, regen: 0, seen: -9, inp: null, casts: new Set(), br: { t: R(), goal: null, str: 1 }, mx: 0, my: 0, r: .6 };
+      const h = { id: i, pid: s.pid, team: s.team, slot, cls: s.cls, lvl: 1, xp: 0, x: base(s.team).x, y: slot ? 2 : -2, ang: s.team ? Math.PI : 0, an: 0, sup: 0, cdA: 0, cdS: 0, cdR: 0, roll: 0, stun: 0, slow: 0, frog: 0, guard: 0, titan: 0, invul: 0, hid: 0, dead: 0, out: 0, tp: 1, k: 0, d: 0, dmgOut: 0, goldOut: 0, regen: 0, seen: -9, inp: null, casts: new Set(), br: { t: R(), goal: null, str: 1 }, mx: 0, my: 0, r: .6 };
       h.mhp = h.hp = this.hpMax(h); h.r = CLS[h.cls].r; this.units.set(i, h); return h;
     });
     this.hearts = [0, 1].map(t => { const u = this.mk('coeur', t, t ? HEART_X : -HEART_X, 0, { id: 4 + t }); return u; });
@@ -51,7 +51,7 @@ export class Sim {
   get frozen() { return this.step >= P.INTRO && this.step <= P.RESULT; }
   get playing() { return this.step === P.FARM || this.step === P.FIGHT || this.step === P.ASSAULT; }
   // Qui peut être touché en ce moment ?
-  hittable(u) { if (u.hp <= 0) return false; if (isHero(u)) return !u.dead && !u.out && u.invul <= 0; return !this.frozen || u.own >= 0; }
+  hittable(u) { if (u.hp <= 0) return false; if (isHero(u)) return !u.dead && !u.out && u.invul <= 0 && !(u.roll > 0); return !this.frozen || u.own >= 0; }
   foe(a, b) { return a.team !== b.team && this.hittable(b); }
   hidden(u, from) { return isHero(u) && (u.hid > 0 || inBush(u.x, u.y)) && dist(u, from) > (u.hid > 0 ? 1.8 : 4) && this.t - (u.lastFire || -9) > 1; }
 
@@ -211,6 +211,10 @@ export class Sim {
     }
     return true;
   }
+  roll(h, ax, ay) {
+    if (h.cdR > .3 || h.stun > 0 || h.dead || h.out || h.dash || this.step === P.INTRO || this.step === P.RESULT || this.step === P.END) return false;
+    const a = ax || ay ? Math.atan2(ay, ax) : h.ang; h.cdR = ROLL.cd; h.roll = ROLL.t; h.ang = a; h.dash = { a, v: ROLL.v, t: ROLL.t }; this.ev('o', h.id); return true;
+  }
   free(x, y) { const p = { x, y }; for (let i = 0; i < 6; i++) { collide(p, .6); if (!solid(cellAt(p.x, p.y))) break; } return p; }
 
   // ---------- un pas de temps ----------
@@ -245,7 +249,7 @@ export class Sim {
       if (!fp) { p.x -= ux * w; p.y -= uy * w; collide(p, Math.min(p.r, .9)); } if (!fq) { q.x += ux * w; q.y += uy * w; collide(q, Math.min(q.r, .9)); }
     }
   }
-  status(u, dt) { for (const k of ['stun', 'slow', 'frog', 'guard', 'titan', 'invul', 'hid', 'cdA', 'cdS']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt); if (u.pois > 0) { const b = Math.ceil(u.pois); u.pois -= dt; if (Math.ceil(u.pois) < b) this.hurt(u, u.poisN, u.poisS); } }
+  status(u, dt) { for (const k of ['stun', 'slow', 'frog', 'guard', 'titan', 'invul', 'hid', 'cdA', 'cdS', 'cdR', 'roll']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt); if (u.pois > 0) { const b = Math.ceil(u.pois); u.pois -= dt; if (Math.ceil(u.pois) < b) this.hurt(u, u.poisN, u.poisS); } }
   hero(h, dt) {
     if (h.dead) { h.dead -= dt; if (h.dead <= 0) { h.dead = 0; this.home(h); h.invul = 1.5; } return; }
     if (h.out) return;
@@ -333,6 +337,7 @@ export class Sim {
       const ax = t.x - h.x + (t.mvx || 0), ay = t.y - h.y, e = (R() - .5) * .22, l = Math.hypot(ax, ay) || 1, ca = Math.cos(e), sa = Math.sin(e), rx = (ax * ca - ay * sa) / l, ry = (ax * sa + ay * ca) / l; this.attack(h, rx, ry);
       const big = isHero(t) || t.hp > c.atk.dmg * this.mult(h) * 4;
       const use = s => s.k === 'guard' || s.k === 'wall' ? h.hp < h.mhp * .6 || this.heroes.some(a => a.team === h.team && !a.dead && !a.out && dist(a, h) < 7 && a.hp < a.mhp * .5) : s.k === 'nova' || s.k === 'taunt' ? d < s.r - .5 : s.k === 'dash' ? d < s.dist && h.hp > h.mhp * .35 : big;
+      if (isHero(t) && h.cdR <= 0 && R() < .01) return void this.roll(h, -ry * B.str, rx * B.str);
       const rg = s => s.range || 8, k = s => Math.min(1, (d + t.r) / rg(s));
       if (h.cdS <= 0 && R() < .04 && use(c.s)) this.cast(h, 1, rx * k(c.s), ry * k(c.s)); else if (h.sup >= 100 && R() < .03 && big && use(c.u)) this.cast(h, 2, rx * k(c.u), ry * k(c.u));
     }

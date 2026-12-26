@@ -1,5 +1,5 @@
 import { Render } from './render.js'; import { View } from './view.js'; import { Sim } from './sim.js'; import { Room, Direct } from './net.js'; import qrcode from './qrcode.mjs';
-import { CLS, K, KN, STAGES, P, SHOP, TEAM, TEAM_NAME, RANKS, RANK_COL, LV_MAX, LV_UP, UP_BONUS, rankOf } from './data.js';
+import { CLS, K, KN, STAGES, P, SHOP, TEAM, TEAM_NAME, RANKS, RANK_COL, LV_MAX, LV_UP, UP_BONUS, ROLL, rankOf } from './data.js';
 import { collide, solid, cellAt, clearShot, grid, COLS, MAP_ROWS, HEART_X, inBush } from './map.js'; import { ICON, ICONS } from './icons.js';
 
 const $ = id => document.getElementById(id), now = () => performance.now() / 1000, rid = n => Array.from({ length: n }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.random() * 32 | 0]).join('');
@@ -31,7 +31,7 @@ class Game {
   }
   input(h, a, casts) {
     if (!Array.isArray(a) || a.some(v => typeof v !== 'number' || !isFinite(v))) return; h.seen = this.sim.t; const [x, y, tp, mx, my, fire, ax, ay] = a; h.inp = { x: x / 50, y: y / 50, tp, mx, my, fire, ax, ay };
-    if (Array.isArray(casts)) for (const c of casts.slice(0, 8)) if (Array.isArray(c) && !h.casts.has(c[0])) { h.casts.add(c[0]); if (h.casts.size > 60) h.casts = new Set([...h.casts].slice(-30)); if (c[1] === 1 || c[1] === 2) { if (this.sim.playing) this.sim.cast(h, c[1], +c[2] || 0, +c[3] || 0); } else if (c[1] === 3) this.sim.buy(h, c[2] | 0); else if (c[1] === 4) this.sim.take(h, c[2] | 0); }
+    if (Array.isArray(casts)) for (const c of casts.slice(0, 8)) if (Array.isArray(c) && !h.casts.has(c[0])) { h.casts.add(c[0]); if (h.casts.size > 60) h.casts = new Set([...h.casts].slice(-30)); if (c[1] === 1 || c[1] === 2) { if (this.sim.playing) this.sim.cast(h, c[1], +c[2] || 0, +c[3] || 0); } else if (c[1] === 3) this.sim.buy(h, c[2] | 0); else if (c[1] === 4) this.sim.take(h, c[2] | 0); else if (c[1] === 5) this.sim.roll(h, +c[2] || 0, +c[3] || 0); }
   }
   order(...a) { const c = [this.castId++, ...a]; this.casts.push({ c, t: now() }); if (this.host) this.input(this.sim.heroes[this.me], this.packIn(), [c]); }
   packIn() { const m = this.my, i = pad; return [Math.round(m.x * 50), Math.round(m.y * 50), m.tp, +i.mx.toFixed(2), +i.my.toFixed(2), i.fire ? 1 : 0, +i.ax.toFixed(2), +i.ay.toFixed(2)]; }
@@ -62,7 +62,7 @@ class Game {
   move(dt) {
     const h = this.view.heroes[this.me], m = this.my; if (!h) return; const c = CLS[h.cls], st = this.view.step;
     if (h.tp !== m.tp) { m.tp = h.tp; m.x = h.tx; m.y = h.ty; m.dash = null; m.ang = h.ang; }
-    const can = !(h.dead > 0 || h.fl & 1 || h.fl & 128) && st !== P.INTRO && st !== P.RESULT && st !== P.END; h.air = 0; m.stop = !can;
+    const can = !(h.dead > 0 || h.fl & 1 || h.fl & 128) && st !== P.INTRO && st !== P.RESULT && st !== P.END; h.air = 0; m.stop = !can; m.cdR = Math.max(0, (m.cdR || 0) - dt);
     if (m.dash) { const d = m.dash; d.t -= dt; for (let i = 0; i < 3; i++) { m.x += Math.cos(d.a) * d.v * dt / 3; m.y += Math.sin(d.a) * d.v * dt / 3; if (!d.jump) collide(m, .5); } if (d.jump) h.air = Math.sin(Math.max(0, 1 - d.t / d.T) * Math.PI) * 2.6; if (d.t <= 0) { m.dash = null; for (let i = 0; i < 6 && (i === 0 || solid(cellAt(m.x, m.y))); i++) collide(m, .55); } }
     else if (can && (pad.mx || pad.my)) { const v = c.spd * (h.fl & 2 ? .6 : 1) * dt; m.x += pad.mx * v; m.y += pad.my * v; collide(m, .5); m.ang = Math.atan2(pad.my, pad.mx); }
     if (st === P.PREP || st === P.COUNT) { const b = this.seats[this.me].team ? HEART_X - 5 : 5 - HEART_X; m.x = Math.max(b - 7, Math.min(b + 7, m.x)); m.y = Math.max(-7, Math.min(7, m.y)); }
@@ -73,6 +73,10 @@ class Game {
     if (!ax && !ay) { const r = (s.range || s.dist || 8), a = this.auto(r); ax = Math.cos(a.a) * a.d / r; ay = Math.sin(a.a) * a.d / r; }
     const a = Math.atan2(ay, ax), m = this.my; m.ang = a; if (s.k === 'dash') m.dash = { a, v: 22, t: s.dist / 22 }; if (s.k === 'jump') { const d = Math.min(1, Math.hypot(ax, ay)) * s.range; m.dash = { a, v: d / .5, t: .5, T: .5, jump: 1 }; }
     if (slot === 1) h.cdS = s.cd; else h.sup = 0; this.order(slot, +ax.toFixed(3), +ay.toFixed(3)); snd(slot === 1 ? 420 : 260, .3, 'sawtooth', .06, slot === 1 ? 900 : 1200);
+  }
+  roll() {
+    const h = this.view.heroes[this.me], m = this.my, st = this.view.step; if (!h || m.stop || m.dash || m.cdR > 0 || st === P.INTRO || st === P.RESULT || st === P.END) return;
+    const a = pad.mx || pad.my ? Math.atan2(pad.my, pad.mx) : m.ang; m.ang = a; m.fire = 0; m.cdR = ROLL.cd; m.dash = { a, v: ROLL.v, t: ROLL.t }; R.roll(h); this.order(5, +Math.cos(a).toFixed(3), +Math.sin(a).toFixed(3)); snd(300, .18, 'triangle', .07, 620);
   }
   auto(r) { const m = this.my, t = this.seats[this.me].team; let b = null, bd = r + 1; const V = this.view, chk = (u, rr, hero) => { const d = Math.hypot(u.x - m.x, u.y - m.y) - rr - (hero ? 1 : 0); if (d < bd && clearShot(m.x, m.y, u.x, u.y)) { bd = d; b = u; } }; V.heroes.forEach((h, i) => { if (this.seats[i].team !== t && h.vis) chk(h, .6, 1); }); for (const u of V.units.values()) if (u.team !== t && u.hp > 0 && !(V.step === P.FIGHT && u.own < 0)) chk(u, K[u.key].r); return b ? { a: Math.atan2(b.y - m.y, b.x - m.x), d: Math.min(r, Math.hypot(b.x - m.x, b.y - m.y)) } : { a: m.ang, d: r * .7 }; }
   end() { for (const l of this.links.values()) l.end(); }
@@ -93,9 +97,9 @@ function aimBtn(el, slot) {
   el.onpointerup = e => { if (e.pointerId !== id) return; id = null; if (slot) { const a = pad.aim; pad.aim = null; if (a && !(a.moved && !a.x && !a.y)) G?.cast(slot, a.x, a.y); } else pad.fire = false; };
   el.onpointercancel = () => { id = null; if (slot) pad.aim = null; else pad.fire = false; };
 }
-stick(); aimBtn($('bA'), 0); aimBtn($('bS'), 1); aimBtn($('bU'), 2);
+stick(); aimBtn($('bA'), 0); aimBtn($('bS'), 1); aimBtn($('bU'), 2); $('bR').querySelector('svg').innerHTML = ICON.roll; $('bR').onpointerdown = e => { G?.roll(); e.preventDefault(); };
 const keyMove = () => { const k = c => keys.has(c); let x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0), y = (k('KeyS') || k('ArrowDown') ? 1 : 0) - (k('KeyW') || k('ArrowUp') ? 1 : 0); const d = Math.hypot(x, y) || 1; pad.mx = x / d; pad.my = y / d; };
-addEventListener('keydown', e => { if (!G || e.repeat || e.target.tagName === 'INPUT') return; keys.add(e.code); keyMove(); if (e.code === 'Space') { pad.fire = true; pad.ax = pad.ay = 0; e.preventDefault(); } if (e.code === 'KeyE') G.cast(1, 0, 0); if (e.code === 'KeyR') G.cast(2, 0, 0); if (e.code === 'KeyF' && !$('act').hidden) $('act').click(); });
+addEventListener('keydown', e => { if (!G || e.repeat || e.target.tagName === 'INPUT') return; keys.add(e.code); keyMove(); if (e.code === 'Space') { pad.fire = true; pad.ax = pad.ay = 0; e.preventDefault(); } if (e.code === 'KeyE') G.cast(1, 0, 0); if (e.code === 'KeyR') G.cast(2, 0, 0); if (e.code.startsWith('Shift')) G.roll(); if (e.code === 'KeyF' && !$('act').hidden) $('act').click(); });
 addEventListener('keyup', e => { if (!keys.delete(e.code)) return; keyMove(); if (e.code === 'Space') pad.fire = false; }); addEventListener('blur', () => { keys.clear(); pad.mx = pad.my = 0; pad.fire = false; });
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
 
@@ -121,11 +125,12 @@ function events() {
 }
 function paint() {
   const V = G.view, h = V.heroes[G.me]; if (!h) return; const c = CLS[h.cls], s = G.seats[G.me], T = V.g[s.team], st = V.step;
-  set('pic', h.cls, v => { $('mePic').src = pics[v]; $('mePic').style.borderColor = RANK_COL[rankOf(v)]; $('meName').textContent = c.n; ['bA', 'bS', 'bU'].forEach((b, i) => $(b).querySelector('svg').innerHTML = ICON[ICONS[v][i]]); });
+  set('pic', h.cls, v => { $('mePic').src = pics[s.team][v]; $('hud').style.setProperty('--team', TEAM[s.team]); $('mePic').style.borderColor = RANK_COL[rankOf(v)]; $('meName').textContent = c.n; ['bA', 'bS', 'bU'].forEach((b, i) => $(b).querySelector('svg').innerHTML = ICON[ICONS[v][i]]); });
   set('xp', h.lvl + '|' + h.xp, () => { $('xp').firstElementChild.style.width = h.xp + '%'; $('xp').lastElementChild.textContent = h.lvl >= LV_MAX ? 'Niveau max' : 'Niveau ' + h.lvl; }); set('gold', T[0], v => $('purse').lastElementChild.textContent = v);
   for (const t of [0, 1]) { const H = V.units.get(4 + t), f = H ? Math.ceil(H.hp / H.mhp * 100) : 0; set('h' + t, f + '|' + V.g[t][1], () => { const e = document.querySelector('.h' + t); e.firstElementChild.style.width = f + '%'; e.lastElementChild.textContent = f + ' %' + (V.g[t][1] ? ' · ' + '★'.repeat(V.g[t][1]) : ''); }); }
   set('clk', mmss(V.left), v => { $('clock').firstElementChild.textContent = v; $('clock').classList.toggle('hurry', V.left < 10); }); set('stg', V.stage + '|' + st, () => $('clock').lastElementChild.textContent = ['Prêts ?', `Farm ${V.stage + 1}/4`, 'Préparation', 'Combat 2v2', 'Combat 2v2', 'Combat 2v2', 'Assaut final', 'Fin'][st]);
   h.cdS = Math.max(0, h.cdS); set('cd', Math.ceil(h.cdS), v => { $('bS').lastElementChild.textContent = v || ''; $('bS').classList.toggle('wait', v > 0); }); set('cdf', Math.round((1 - h.cdS / c.s.cd) * 25) * 4, v => $('bS').firstElementChild.style.setProperty('--f', v >= 100 ? 0 : v)); set('sup', h.sup, v => { $('bU').firstElementChild.style.setProperty('--f', v); $('bU').classList.toggle('on', v >= 100); });
+  const cr = G.my.cdR || 0; set('cr', Math.ceil(cr), v => { $('bR').lastElementChild.textContent = v || ''; $('bR').classList.toggle('wait', v > 0); }); set('crf', Math.round((1 - cr / ROLL.cd) * 25) * 4, v => $('bR').firstElementChild.style.setProperty('--f', v >= 100 ? 0 : v));
   set('dead', h.dead > 0 ? 'Retour dans ' + Math.ceil(h.dead) : h.fl & 128 && st === P.FIGHT ? 'Éliminé : ton équipe continue' : '', v => $('deadMsg').textContent = v);
   // Bouton du moment : ramasser une classe, ou ouvrir la boutique du château
   let em = null, ed = 3; if (!h.dead) for (const e of V.ems) { const d = Math.hypot(e[2] - h.x, e[3] - h.y); if (d < ed) { ed = d; em = e; } } const home = st === P.PREP || (st !== P.END && (st < P.INTRO || st > P.RESULT) && !h.dead && Math.abs(h.x - (s.team ? HEART_X : -HEART_X)) < 10 && Math.abs(h.y) < 8), open = !$('shop').hidden; if (open && !home) $('shop').hidden = true;
@@ -135,14 +140,14 @@ function paint() {
 }
 let mapBg; function minimap() {
   const c = $('map'), off = G.view.step >= P.INTRO && G.view.step <= P.RESULT; c.style.visibility = off ? 'hidden' : ''; if (off) return; const x = c.getContext('2d'); if (!mapBg) { mapBg = document.createElement('canvas'); mapBg.width = 200; mapBg.height = 136; const b = mapBg.getContext('2d'); for (let r = 0; r < MAP_ROWS; r++) for (let q = 0; q < COLS; q++) { const v = grid[r * COLS + q], n = r < 12, s = r > 21; b.fillStyle = v === 1 ? (n ? '#237a45' : s ? '#3b2a38' : '#8d8577') : v === 3 ? (s ? '#ff8a1f' : '#4fc8f0') : n ? '#6fcf6a' : s ? '#8f6a72' : r > 15 && r < 18 ? '#e9c98f' : '#a4e066'; b.fillRect(q * 4, r * 4, 4, 4); } }
-  x.drawImage(mapBg, 0, 0); const V = G.view, dot = (u, r, col) => { x.fillStyle = '#1b1330'; x.beginPath(); x.arc((u.x + 50) * 2, (u.y + 34) * 2, r + 1.6, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc((u.x + 50) * 2, (u.y + 34) * 2, r, 0, 7); x.fill(); }; 
-  for (const u of V.units.values()) { const k = K[u.key]; if (u.team === 2) { if (k.rk && !k.extra) dot(u, 1.6 + k.rk, RANK_COL[k.rk]); } else if (u.key === 'coeur') dot(u, 6, TEAM[u.team]); else if (k.army) dot(u, u.key === 'cheval' ? 6 : 2, TEAM[u.team]); } for (const e of V.ems) dot({ x: e[2], y: e[3] }, 3, '#fff'); V.heroes.forEach((h, i) => { const mine = G.seats[i].team === G.seats[G.me].team; if (!h.dead && (mine || h.vis)) dot(h, 4.5, i === G.me ? '#5dff7a' : TEAM[G.seats[i].team]); });
+  x.drawImage(mapBg, 0, 0); const V = G.view, dot = (u, r, col, edge = '#1b1330') => { x.fillStyle = edge; x.beginPath(); x.arc((u.x + 50) * 2, (u.y + 34) * 2, r + 1.6, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc((u.x + 50) * 2, (u.y + 34) * 2, r, 0, 7); x.fill(); }; 
+  for (const u of V.units.values()) { const k = K[u.key]; if (u.team === 2) { if (k.rk && !k.extra) dot(u, 1.6 + k.rk, RANK_COL[k.rk]); } else if (u.key === 'coeur') dot(u, 6, TEAM[u.team]); else if (k.army) dot(u, u.key === 'cheval' ? 6 : 2, TEAM[u.team]); } for (const e of V.ems) dot({ x: e[2], y: e[3] }, 3, '#fff'); V.heroes.forEach((h, i) => { const mine = G.seats[i].team === G.seats[G.me].team; if (!h.dead && (mine || h.vis)) dot(h, 4.5, TEAM[G.seats[i].team], i === G.me ? '#fff' : undefined); });
 }
 function finish() {
   G.over = true; pad.fire = false; const V = G.view, w = V.p[3], m = G.seats[G.me].team; tune(w === m ? [523, 659, 784, 1046, 1318] : [440, 392, 330, 262]);
   $('endTitle').textContent = w < 0 ? 'Égalité' : w === m ? 'Victoire !' : 'Défaite'; const f = [0, 1].map(t => { const H = V.units.get(4 + t); return H ? Math.ceil(H.hp / H.mhp * 100) : 0; }); $('endWhy').textContent = `Cœur des Bleus : ${f[0]} %. Cœur des Rouges : ${f[1]} %.`;
   const best = (k, min = 1) => { let b = -1, v = min - 1; V.heroes.forEach((h, i) => { if (h[k] > v) { v = h[k]; b = i; } }); return b; }, ti = ['', '', '', '']; [[best('gold'), 'Roi du Butin'], [best('dmgOut'), 'Démolisseur'], [best('k'), 'Terreur de l\'arène']].forEach(([i, t]) => { if (i >= 0) ti[i] ||= t; });
-  const T = $('endTable'); T.innerHTML = '<div class="hd"><span></span><span>Joueur</span><span>Niveau</span><span>K.-O.</span><span>Dégâts</span><span>Or</span></div>'; [...V.heroes].sort((a, b) => G.seats[a.id].team - G.seats[b.id].team || b.dmgOut - a.dmgOut).forEach(h => { const d = document.createElement('div'); if (G.seats[h.id].team) d.className = 'r'; d.innerHTML = `<img src="${pics[h.cls]}" alt=""><span></span><span>${h.lvl}</span><span>${h.k}/${h.d}</span><span>${Math.round(h.dmgOut / 1000)}k</span><span>${h.gold}</span>`; const n = d.children[1]; n.textContent = G.seats[h.id].name; if (ti[h.id]) { const s = document.createElement('small'); s.textContent = ti[h.id]; n.append(s); } T.append(d); });
+  const T = $('endTable'); T.innerHTML = '<div class="hd"><span></span><span>Joueur</span><span>Niveau</span><span>K.-O.</span><span>Dégâts</span><span>Or</span></div>'; [...V.heroes].sort((a, b) => G.seats[a.id].team - G.seats[b.id].team || b.dmgOut - a.dmgOut).forEach(h => { const d = document.createElement('div'); if (G.seats[h.id].team) d.className = 'r'; d.innerHTML = `<img src="${pics[G.seats[h.id].team][h.cls]}" alt=""><span></span><span>${h.lvl}</span><span>${h.k}/${h.d}</span><span>${Math.round(h.dmgOut / 1000)}k</span><span>${h.gold}</span>`; const n = d.children[1]; n.textContent = G.seats[h.id].name; if (ti[h.id]) { const s = document.createElement('small'); s.textContent = ti[h.id]; n.append(s); } T.append(d); });
   setTimeout(() => { if (G?.over) { show('end'); endButtons(); } }, 1800);
 }
 const endButtons = () => { const ok = G?.solo || (room && isHost()); $('again').hidden = !ok; };
@@ -183,7 +188,7 @@ function launch() { const s = seatsNow(), id = rid(6), o = { id, ep: 1, host: tr
 function soloPlay() { leave(); const b = BOTS.slice().sort(() => Math.random() - .5), r = Math.random() * 2 | 0; begin([{ pid: me.id, name: me.name, cls: me.cls, team: 0, human: 1 }, { pid: 'b1', name: b[0], cls: (me.cls + 1 + r) % 3, team: 0 }, { pid: 'b2', name: b[1], cls: r, team: 1 }, { pid: 'b3', name: b[2], cls: r + 1, team: 1 }], { id: rid(6), host: true, hostId: me.id, solo: true }); wide(); }
 function paintLobby() {
   if (screenNow === 'end') endButtons(); if (screenNow !== 'lobby') return; const t = seating(), all = everyone(), full = me.j !== null && all.indexOf(me) > 3, host = isHost();
-  for (const k of [0, 1]) $('t' + k).replaceChildren(...[0, 1].map(i => { const p = t[k][i], li = document.createElement('li'), im = document.createElement('img'), s = document.createElement('span'), q = document.createElement('small'); im.alt = ''; if (p) { im.src = pics[p.cls]; s.textContent = p.name; q.textContent = p === me ? 'Toi' : CLS[p.cls].n; s.append(q); li.append(im, s); } else { li.className = 'free'; s.textContent = 'Bot'; q.textContent = 'Place libre'; s.append(q); li.append(s); } return li; }));
+  for (const k of [0, 1]) $('t' + k).replaceChildren(...[0, 1].map(i => { const p = t[k][i], li = document.createElement('li'), im = document.createElement('img'), s = document.createElement('span'), q = document.createElement('small'); im.alt = ''; if (p) { im.src = pics[k][p.cls]; s.textContent = p.name; q.textContent = p === me ? 'Toi' : CLS[p.cls].n; s.append(q); li.append(im, s); } else { li.className = 'free'; s.textContent = 'Bot'; q.textContent = 'Place libre'; s.append(q); li.append(s); } return li; }));
   $('start').hidden = !host || full || !room?.connected; $('swap').hidden = full; $('status').textContent = !room?.connected ? 'Connexion en cours…' : me.j === null ? 'Recherche de la partie…' : full ? 'La partie est complète.' : host ? (all.length < 2 ? (me.j ? 'Personne ici : vérifie le code ou attends.' : 'Invite tes amis avec le code ou le QR code.') : all.length + ' joueurs. Lance quand vous êtes prêts.') : all[0].name + ' lance la partie.';
 }
 addEventListener('pagehide', () => room?.send({ t: 'bye' }));
@@ -203,12 +208,12 @@ function facts(s, mul, slot) {
   if (s.heal) o.push('soin de ' + Math.round(s.heal * 100) + ' % de la vie'); if (s.stun) o.push('étourdit ' + secs(s.stun)); o.push(slot === 0 ? 'toutes les ' + secs(s.cd) : slot === 1 ? 'recharge : ' + secs(s.cd) : 'se charge en touchant les ennemis'); const t = o.join(' · '); return t[0].toUpperCase() + t.slice(1);
 }
 function sheet(i) {
-  const h = G?.view.heroes[G.me], mine = h?.cls === i, mul = mine ? (1 + LV_UP * (h.lvl - 1)) * (1 + UP_BONUS * G.view.g[G.seats[G.me].team][2]) : 1, c = CLS[i], I = $('info');
-  I.innerHTML = `<div class="box"><h2><span>${c.n} <small>Rang ${RANKS[rankOf(i)]} · ${c.role} · ${c.hp} de vie au niveau 1</small></span><button class="x">Fermer</button></h2><div class="all">` + [0, 1, 2].map(r => `<span style="color:${RANK_COL[r]}">${RANKS[r]}</span>` + [0, 1, 2].map(k => r * 3 + k).map(k => `<button data-i="${k}" aria-label="${CLS[k].n}" class="${k === i ? 'on' : ''}"><img src="${pics[k]}" alt=""></button>`).join('')).join('') + '</div><div>' + [['Attaque', c.atk, '#ff5340'], ['Sort', c.s, '#3f8fff'], ['Super', c.u, '#6b5a9a']].map(([t, s, col], j) => `<div class="mv"><i style="background:${col}"><svg viewBox="0 0 24 24">${ICON[ICONS[i][j]]}</svg></i><div><b>${t} : ${s.n}</b><small>${s.d}</small><em>${facts(s, mul, j)}</em></div></div>`).join('') + '</div></div>';
+  const h = G?.view.heroes[G.me], mine = h?.cls === i, mul = mine ? (1 + LV_UP * (h.lvl - 1)) * (1 + UP_BONUS * G.view.g[G.seats[G.me].team][2]) : 1, c = CLS[i], I = $('info'), tm = h ? G.seats[G.me].team : 0;
+  I.innerHTML = `<div class="box"><h2><span>${c.n} <small>Rang ${RANKS[rankOf(i)]} · ${c.role} · ${c.hp} de vie au niveau 1</small></span><button class="x">Fermer</button></h2><div class="all">` + [0, 1, 2].map(r => `<span style="color:${RANK_COL[r]}">${RANKS[r]}</span>` + [0, 1, 2].map(k => r * 3 + k).map(k => `<button data-i="${k}" aria-label="${CLS[k].n}" class="${k === i ? 'on' : ''}"><img src="${pics[tm][k]}" alt=""></button>`).join('')).join('') + '</div><div>' + [['Attaque', c.atk, '#ff5340'], ['Sort', c.s, '#3f8fff'], ['Super', c.u, '#6b5a9a']].map(([t, s, col], j) => `<div class="mv"><i style="background:${col}"><svg viewBox="0 0 24 24">${ICON[ICONS[i][j]]}</svg></i><div><b>${t} : ${s.n}</b><small>${s.d}</small><em>${facts(s, mul, j)}</em></div></div>`).join('') + '</div></div>';
   I.hidden = false; I.querySelector('.x').onclick = () => { I.hidden = true; }; for (const b of I.querySelectorAll('.all button')) b.onclick = () => sheet(+b.dataset.i);
 }
 $('info').onclick = e => { if (e.target === $('info')) $('info').hidden = true; }; $('infoBtn').onclick = () => sheet(me.cls); $('mePicB').onclick = () => { const h = G?.view.heroes[G.me]; if (h) sheet(h.cls); };
-function picker() { $('pick').replaceChildren(...[0, 1, 2].map(i => { const b = document.createElement('button'); b.innerHTML = `<img src="${pics[i]}" alt="">${CLS[i].n}<small>${CLS[i].role}</small>`; b.className = i === me.cls ? 'on' : ''; b.onclick = () => { me.cls = i; store.set('rddCls', i); picker(); }; return b; })); }
+function picker() { $('pick').replaceChildren(...[0, 1, 2].map(i => { const b = document.createElement('button'); b.innerHTML = `<img src="${pics[0][i]}" alt="">${CLS[i].n}<small>${CLS[i].role}</small>`; b.className = i === me.cls ? 'on' : ''; b.onclick = () => { me.cls = i; store.set('rddCls', i); picker(); }; return b; })); }
 
 // ---------- boucle ----------
 let last = now(), slowT = 0;
@@ -221,7 +226,7 @@ function loop() {
 }
 (async () => {
   try { await document.fonts?.load('20px Lilita'); } catch {}
-  try { R = new Render($('c'), $('labels')); pics = R.portraits(9); } catch (e) { $('load').textContent = 'Ton navigateur ne peut pas afficher la 3D. Essaie avec Chrome ou Safari à jour.'; console.error(e); return; }
+  try { R = new Render($('c'), $('labels')); pics = [0, 1].map(t => R.portraits(9, t)); } catch (e) { $('load').textContent = 'Ton navigateur ne peut pas afficher la 3D. Essaie avec Chrome ou Safari à jour.'; console.error(e); return; }
   $('name').value = me.name; picker(); const c = location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, ''); if (c.length === 4) { $('code').value = c; $('join').classList.add('big'); $('homeMsg').textContent = 'Choisis ta classe, puis « Rejoindre ».'; } if (window.RDD_SOLO) { $('create').hidden = $('joinRow').hidden = true; $('solo').className = 'big'; }
   $('load').remove(); show('home'); loop(); if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__g = { get G() { return G; }, R, me, pad, get peers() { return peers; } };
 })();

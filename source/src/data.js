@@ -26,6 +26,8 @@ export const CLS = [
   { n: 'Dragonnier', role: 'Crache le feu', hp: 4700, spd: 5.9, r: .65, col: '#ff4d3d', atk: { n: 'Souffle de feu', d: 'Brûle les ennemis devant toi', k: 'melee', dmg: 340, cd: .4, range: 5, arc: .5, fire: 1 },
     s: { n: 'Lance ardente', d: 'Traverse et brûle en ligne', cd: 6, k: 'shot', dmg: 1200, range: 11, v: 20, look: 1, r: .7, pierce: 1 }, u: { n: 'Dragon', d: 'Ton dragon combat avec toi', k: 'sum', pet: 'dragon', count: 1 } },
 ];
+// Roulade, la même pour tous : courte, et intouchable pendant qu'elle dure.
+export const ROLL = { cd: 3, v: 15, t: .3 };
 export const rankOf = c => c / 3 | 0;
 
 // Monstres, alliés et armée. b : biome (0 forêt, 1 volcan). rk : rang.
