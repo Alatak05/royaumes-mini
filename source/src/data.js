@@ -58,7 +58,7 @@ export const K = {
   zombie: { n: 'Zombie', b: 1, rk: 0, hp: 600, dmg: 120, cd: 1.3, reach: 1, spd: 2.9, r: .5, ag: 10, h: 1.6, extra: 1, life: 25 },
   chevalier: { n: 'Chevalier noir', b: 1, rk: 3, hp: 17500, dmg: 620, cd: 1.1, reach: 2.2, spd: 5.4, r: 1.1, ag: 11, h: 3, sp: { k: 'charge', cd: 6, dmg: 1050, dist: 10, w: .65 } },
   // Alliés invoqués (chiffres de base, puis bonus du maître)
-  squel: { n: 'Squelette', pet: 1, hp: 950, dmg: 165, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 18 },
+  squel: { n: 'Squelette', pet: 1, hp: 633, dmg: 165, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 18 },
   dragon: { n: 'Dragon', pet: 1, hp: 6500, dmg: 620, cd: 1.1, range: 7.5, v: 15, look: 1, splash: 2, spd: 6.3, r: 1.2, ag: 10, h: 2.6, life: 18 },
   tourelle: { n: 'Tourelle', pet: 1, hp: 2000, dmg: 150, cd: .55, range: 8.5, v: 20, look: 12, spd: 0, r: .7, ag: 9.5, h: 1.7, life: 14 },
   // Armée du vainqueur
