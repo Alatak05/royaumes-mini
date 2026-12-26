@@ -64,6 +64,8 @@ export const K = {
   // Armée du vainqueur
   soldat: { n: 'Soldat', army: 1, hp: 1600, dmg: 170, cd: 1, reach: 1.4, spd: 2.7, r: .5, ag: 7, h: 1.7 },
   cheval: { n: 'Cheval de bois', army: 1, walls: 1, hp: 12500, dmg: 1000, cd: 1.8, reach: 1.9, spd: 2.4, r: 1.4, ag: 0, h: 3.6 },
+  // Le boss : un seul par partie, au centre, dès le farm qui suit la deuxième bataille. Il reste jusqu'à sa mort.
+  boss: { n: 'Le Colosse', b: 2, rk: 3, extra: 1, hp: 60000, dmg: 620, cd: 1.5, reach: 2.6, spd: 3.4, r: 2.1, ag: 11, h: 5.2, sp: { k: 'slam', cd: 5, dmg: 950, rad: 5.5, w: 1 }, sp2: { k: 'charge', cd: 5, dmg: 900, dist: 12, w: .9 } },
   coeur: { n: 'Cœur', hp: 22000, dmg: 260, cd: .9, range: 9, v: 18, look: 7, spd: 0, r: 1.5, ag: 9, h: 3.2 },
 };
 export const KN = Object.keys(K); KN.forEach((k, i) => { K[k].i = i; K[k].key = k; });
@@ -75,6 +77,7 @@ export const STAGES = [
   { farm: 'JawLine en approche', battle: 'La Bataille des Giga Chad', focus: 2, q: [8, 4, 2, 0], respawn: 9, horse: 1.8 },
   { farm: 'Poire au p\'tit déj', battle: 'La Guerre des Dieux', focus: 2, q: [8, 4, 2, 1], respawn: 11, horse: 2.6 },
 ];
+export const BOSS = { stage: 2, after: 5, bonus: .25, time: 120 }; // after : secondes de farm avant son arrivée ; time : durée du bonus, comptée quand on joue
 export const P = { COUNT: 0, FARM: 1, PREP: 2, INTRO: 3, FIGHT: 4, RESULT: 5, ASSAULT: 6, END: 7 };
 export const TIME = { COUNT: 4, FARM: 120, PREP: 12, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
 export const SHOP = [

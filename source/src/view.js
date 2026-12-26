@@ -1,7 +1,7 @@
 // Ce que l'écran affiche : les états reçus de l'hôte, lissés entre deux envois.
 import { KN } from './data.js';
 export class View {
-  constructor() { this.heroes = []; this.units = new Map(); this.p = [0, 0, 0, -1]; this.g = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]; this.zones = []; this.t = -1; this.lastEv = 0; this.off = null; this.delay = .12; this.events = []; this.at = 0; }
+  constructor() { this.heroes = []; this.units = new Map(); this.p = [0, 0, 0, -1]; this.g = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]]; this.zones = []; this.t = -1; this.lastEv = 0; this.off = null; this.delay = .12; this.events = []; this.at = 0; }
   get stage() { return this.p[0]; } get step() { return this.p[1]; }
   apply(s, now) {
     if (s.t <= this.t) return false;
