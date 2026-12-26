@@ -1,0 +1,6 @@
+// Puissance de chaque classe : duels 2 contre 2 au même niveau contre toutes les autres, et vitesse de chasse.
+import { Sim } from '../src/sim.js'; import { P, CLS } from '../src/data.js';
+const N=+process.argv[2]||6,L=CLS.length,W=CLS.map(()=>Array(L).fill(0));
+for(let a=0;a<L;a++)for(let b=a+1;b<L;b++)for(let g=0;g<N;g++){const sw=g%2,s=new Sim([0,1,0,1].map((t,i)=>({pid:'b'+i,team:t})));s.heroes.forEach(h=>{h.cls=(h.team^sw)?b:a;h.lvl=8;s.refresh(h);h.hp=h.mhp});s.go(P.INTRO);let n=0;while(s.step!==P.RESULT&&n++<3200)s.tick(1/30);const v=s.winner<0?.5:(s.winner^sw)?0:1;W[a][b]+=v/N;W[b][a]+=(1-v)/N}
+const farm=CLS.map((c,i)=>{let x=0;for(let g=0;g<3;g++){const s=new Sim([0,1,0,1].map((t,i)=>({pid:'b'+i,team:t})));s.stage=1;s.step=P.FARM;s.left=130;s.buy=s.become=()=>false;for(const h of s.heroes){h.cls=i;h.lvl=5;s.refresh(h);h.hp=h.mhp}for(let n=0;n<30*120;n++)s.tick(1/30);x+=s.heroes.reduce((a,h)=>a+h.goldOut,0)/3/8}return Math.round(x)});
+CLS.map((c,i)=>({i,r:c.rk,w:W[i].reduce((a,b)=>a+b,0)/(L-1)})).sort((a,b)=>a.r-b.r||b.w-a.w).forEach(o=>console.log('CBAS'[o.r],CLS[o.i].n.padEnd(14),'victoires',(o.w*100).toFixed(0).padStart(3)+'%','même rang',CLS.map((c,j)=>c.rk===o.r&&j!==o.i?CLS[j].n.slice(0,5)+' '+(W[o.i][j]*100|0):0).filter(Boolean).join(', '),'| or/min',farm[o.i]));

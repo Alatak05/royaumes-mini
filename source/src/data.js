@@ -5,30 +5,39 @@ export const LV_MAX = 15, LV_UP = .05, UP_BONUS = .08;
 export const xpNeed = l => 130 + l * 85;
 export const XP = [20, 80, 180, 500], GOLD = [45, 90, 180, 450], XP_HERO = 120;
 
-// Neuf héros différents, trois par rang. cls = rang * 3 + place.
+// Treize héros. rk : rang, cost : prix en or, réglé sur le taux de victoire de la classe contre toutes les autres (4500 × (taux - 17 %), plus cher pour le rang S). Tout le monde commence avec le premier.
 export const CLS = [
-  { n: 'Chevalier', role: 'Solide, au contact', hp: 3500, spd: 5.7, r: .62, col: '#c9d3e0', atk: { n: 'Épée', d: 'Tranche les ennemis devant toi', k: 'melee', dmg: 320, cd: .62, range: 2.7, arc: 1.15 },
+  { n: 'Chevalier', rk: 0, cost: 0, role: 'Solide, au contact', hp: 3500, spd: 5.7, r: .62, col: '#c9d3e0', atk: { n: 'Épée', d: 'Tranche les ennemis devant toi', k: 'melee', dmg: 320, cd: .62, range: 2.7, arc: 1.15 },
     s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 520, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 5, heal: .3 } },
-  { n: 'Magicien', role: 'Explosions à distance', hp: 2200, spd: 5.9, r: .55, col: '#ff7a2f', atk: { n: 'Étincelle', d: 'Lance un projectile de feu', k: 'shot', dmg: 350, cd: .68, range: 8.5, v: 17, look: 0 },
+  { n: 'Magicien', rk: 0, cost: 350, role: 'Explosions à distance', hp: 2200, spd: 5.9, r: .55, col: '#ff7a2f', atk: { n: 'Étincelle', d: 'Lance un projectile de feu', k: 'shot', dmg: 350, cd: .68, range: 8.5, v: 17, look: 0 },
     s: { n: 'Boule de feu', d: 'Explose en touchant', cd: 6, k: 'shot', dmg: 900, range: 10, v: 14, look: 1, splash: 2.6, r: .5 }, u: { n: 'Givre', d: 'Gèle tout autour de toi', k: 'nova', r: 5, dmg: 700, stun: 2 } },
-  { n: 'Archer', role: 'Tire très loin', hp: 2300, spd: 6.1, r: .55, col: '#4fbf4a', atk: { n: 'Flèche', d: 'Tire très loin et très vite', k: 'shot', dmg: 290, cd: .55, range: 10.5, v: 24, look: 5 },
+  { n: 'Archer', rk: 0, cost: 450, role: 'Tire très loin', hp: 2300, spd: 6.1, r: .55, col: '#4fbf4a', atk: { n: 'Flèche', d: 'Tire très loin et très vite', k: 'shot', dmg: 290, cd: .55, range: 10.5, v: 24, look: 5 },
     s: { n: 'Rafale', d: '6 flèches en éventail', cd: 6, k: 'shot', dmg: 300, range: 9.5, v: 23, look: 5, count: 6, fan: .13 }, u: { n: 'Pluie de flèches', d: 'Une zone reste sous les flèches', k: 'zone', range: 10, r: 3.6, t: 4, dps: 640, look: 1 } },
-  { n: 'Nécromancien', role: 'Invoque des squelettes', hp: 2900, spd: 5.9, r: .55, col: '#7dff6b', atk: { n: 'Crâne maudit', d: 'Lance un projectile à distance', k: 'shot', dmg: 390, cd: .7, range: 8, v: 15, look: 6 },
+  { n: 'Nécromancien', rk: 1, cost: 700, role: 'Invoque des squelettes', hp: 2900, spd: 5.9, r: .55, col: '#7dff6b', atk: { n: 'Crâne maudit', d: 'Lance un projectile à distance', k: 'shot', dmg: 390, cd: .7, range: 8, v: 15, look: 6 },
     s: { n: 'Squelettes', d: 'Appelle 3 squelettes', cd: 11, k: 'sum', pet: 'squel', count: 3 }, u: { n: 'Armée des morts', d: '6 squelettes d\'un coup', k: 'sum', pet: 'squel', count: 6 } },
-  { n: 'Ninja', role: 'Rapide et sournois', hp: 3300, spd: 6.7, r: .55, col: '#5b4bff', atk: { n: 'Lames jumelles', d: 'Frappe très vite, de tout près', k: 'melee', dmg: 260, cd: .36, range: 2.4, arc: 1 },
+  { n: 'Ninja', rk: 1, cost: 600, role: 'Rapide et sournois', hp: 3300, spd: 6.7, r: .55, col: '#5b4bff', atk: { n: 'Lames jumelles', d: 'Frappe très vite, de tout près', k: 'melee', dmg: 260, cd: .36, range: 2.4, arc: 1 },
     s: { n: 'Lame éclair', d: 'Traverse les ennemis', cd: 5, k: 'dash', dist: 7.5, dmg: 850, stun: 0 }, u: { n: 'Ombre', d: 'Invisible 5 s, prochain coup ×4', k: 'stealth', t: 5, mul: 4 } },
-  { n: 'Tank', role: 'Gros chevalier, encaisse tout', hp: 4600, spd: 5.5, r: .78, col: '#7f93b5', atk: { n: 'Marteau', d: 'Frappe large les ennemis devant toi', k: 'melee', dmg: 330, cd: .8, range: 2.9, arc: 1.3 },
+  { n: 'Tank', rk: 1, cost: 850, role: 'Gros chevalier, encaisse tout', hp: 4600, spd: 5.5, r: .78, col: '#7f93b5', atk: { n: 'Marteau', d: 'Frappe large les ennemis devant toi', k: 'melee', dmg: 330, cd: .8, range: 2.9, arc: 1.3 },
     s: { n: 'Provocation', d: 'Étourdit et attire les monstres sur toi', cd: 8, k: 'taunt', r: 4.5, dmg: 350, stun: .8, t: 1.2 }, u: { n: 'Mur d\'acier', d: 'Soigne et protège toute l\'équipe 5 s', k: 'wall', r: 9, t: 5, heal: .2 } },
-  { n: 'Géant', role: 'Énorme, écrase tout', hp: 6400, spd: 5.6, r: .85, col: '#d98c4a', atk: { n: 'Massue', d: 'Gros coup large autour de lui', k: 'melee', dmg: 680, cd: .78, range: 3.3, arc: 1.3 },
+  { n: 'Géant', rk: 2, cost: 3200, role: 'Énorme, écrase tout', hp: 6400, spd: 5.6, r: .85, col: '#d98c4a', atk: { n: 'Massue', d: 'Gros coup large autour de lui', k: 'melee', dmg: 680, cd: .78, range: 3.3, arc: 1.3 },
     s: { n: 'Séisme', d: 'Saute et écrase la zone', cd: 7, k: 'jump', range: 7.5, r: 3.3, dmg: 1250, stun: .7 }, u: { n: 'Colère du titan', d: 'Grandit 8 s, dégâts +50 %', k: 'titan', t: 8, heal: .25 } },
-  { n: 'Archimage', role: 'Foudre et météore', hp: 3500, spd: 6, r: .58, col: '#5fd8ff', atk: { n: 'Orbe de foudre', d: 'Explose en touchant', k: 'shot', dmg: 640, cd: .7, range: 9, v: 18, look: 4, splash: 1.5 },
+  { n: 'Archimage', rk: 2, cost: 3000, role: 'Foudre et météore', hp: 3500, spd: 6, r: .58, col: '#5fd8ff', atk: { n: 'Orbe de foudre', d: 'Explose en touchant', k: 'shot', dmg: 640, cd: .7, range: 9, v: 18, look: 4, splash: 1.5 },
     s: { n: 'Éclair', d: 'Saute sur 4 ennemis', cd: 6, k: 'chain', range: 9, dmg: 1050, hops: 4 }, u: { n: 'Météore', d: 'Énorme explosion', k: 'meteor', range: 9, r: 4, dmg: 3000, wait: .9, stun: .5 } },
-  { n: 'Dragonnier', role: 'Crache le feu', hp: 4700, spd: 5.9, r: .65, col: '#ff4d3d', atk: { n: 'Souffle de feu', d: 'Brûle les ennemis devant toi', k: 'melee', dmg: 340, cd: .4, range: 5, arc: .5, fire: 1 },
+  { n: 'Dragonnier', rk: 2, cost: 2400, role: 'Crache le feu', hp: 4700, spd: 5.9, r: .65, col: '#ff4d3d', atk: { n: 'Souffle de feu', d: 'Brûle les ennemis devant toi', k: 'melee', dmg: 340, cd: .4, range: 5, arc: .5, fire: 1 },
     s: { n: 'Lance ardente', d: 'Traverse et brûle en ligne', cd: 6, k: 'shot', dmg: 1200, range: 11, v: 20, look: 1, r: .7, pierce: 1 }, u: { n: 'Dragon', d: 'Ton dragon combat avec toi', k: 'sum', pet: 'dragon', count: 1 } },
+  { n: 'Barbare', rk: 0, cost: 300, role: 'Fonce et tourbillonne', hp: 3500, spd: 6.1, r: .62, col: '#e8a565', atk: { n: 'Hache', d: 'Gros coups de hache devant toi', k: 'melee', dmg: 400, cd: .68, range: 2.8, arc: 1.2 },
+    s: { n: 'Tourbillon', d: 'Tourne et frappe tout autour en marchant', cd: 8, k: 'whirl', r: 3.2, t: 2, dps: 780 }, u: { n: 'Rage', d: 'Plus rapide et dégâts +30 %', k: 'rage', t: 6, heal: .25 } },
+  { n: 'Artificier', rk: 1, cost: 1250, role: 'Bombes et tourelle', hp: 2900, spd: 5.8, r: .58, col: '#8b8f99', atk: { n: 'Bombe', d: 'Explose en touchant', k: 'shot', dmg: 380, cd: .85, range: 8, v: 13, look: 12, splash: 1.7 },
+    s: { n: 'Tourelle', d: 'Pose une tourelle qui tire toute seule 14 s', cd: 12, k: 'sum', pet: 'tourelle', count: 1 }, u: { n: 'Tapis de bombes', d: '7 bombes tombent sur la zone', k: 'barrage', range: 8, r: 3.6, rad: 2, bombs: 7, dmg: 520, wait: .5 } },
+  { n: 'Vampire', rk: 2, cost: 2600, role: 'Vole la vie de ses cibles', hp: 4700, spd: 6.3, r: .6, col: '#a3123a', atk: { n: 'Griffes', d: 'Frappe vite et vole de la vie', k: 'melee', dmg: 470, cd: .5, range: 2.8, arc: 1.1, steal: .22 },
+    s: { n: 'Morsure', d: 'Bondit et mord les ennemis traversés', cd: 6, k: 'dash', dist: 6.5, dmg: 1000, stun: .3, steal: .4 }, u: { n: 'Nuit de sang', d: 'Aspire la vie de tous les ennemis proches', k: 'drain', r: 5.5, dmg: 1500, heal: .15 } },
+  { n: 'Roi des Dômes', rk: 3, cost: 5000, role: 'La légende du royaume', hp: 5600, spd: 6, r: .68, col: '#ffd84f', atk: { n: 'Lames de lumière', d: 'Traversent tous les ennemis', k: 'shot', dmg: 620, cd: .55, range: 9.5, v: 22, look: 13, pierce: 1 },
+    s: { n: 'Dôme royal', d: 'Un dôme divise par 2 les dégâts reçus par l\'équipe et brûle les ennemis', cd: 10, k: 'dome', r: 4.2, t: 4, dps: 500 }, u: { n: 'Jugement', d: 'Une épée tombe sur 8 ennemis proches', k: 'judge', r: 10, dmg: 2600, max: 8, wait: .7 } },
 ];
 // Roulade, la même pour tous : courte, et intouchable pendant qu'elle dure.
 export const ROLL = { cd: 3, v: 15, t: .3 };
-export const rankOf = c => c / 3 | 0;
+export const rankOf = c => CLS[c].rk;
+export const BY_RANK = [0, 1, 2, 3].map(r => CLS.map((c, i) => i).filter(i => CLS[i].rk === r));
 
 // Monstres, alliés et armée. b : biome (0 forêt, 1 volcan). rk : rang.
 export const K = {
@@ -51,6 +60,7 @@ export const K = {
   // Alliés invoqués (chiffres de base, puis bonus du maître)
   squel: { n: 'Squelette', pet: 1, hp: 950, dmg: 165, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 18 },
   dragon: { n: 'Dragon', pet: 1, hp: 6500, dmg: 620, cd: 1.1, range: 7.5, v: 15, look: 1, splash: 2, spd: 6.3, r: 1.2, ag: 10, h: 2.6, life: 18 },
+  tourelle: { n: 'Tourelle', pet: 1, hp: 2000, dmg: 150, cd: .55, range: 8.5, v: 20, look: 12, spd: 0, r: .7, ag: 9.5, h: 1.7, life: 14 },
   // Armée du vainqueur
   soldat: { n: 'Soldat', army: 1, hp: 1600, dmg: 170, cd: 1, reach: 1.4, spd: 2.7, r: .5, ag: 7, h: 1.7 },
   cheval: { n: 'Cheval de bois', army: 1, walls: 1, hp: 12500, dmg: 1000, cd: 1.8, reach: 1.9, spd: 2.4, r: 1.4, ag: 0, h: 3.6 },
@@ -60,10 +70,10 @@ export const KN = Object.keys(K); KN.forEach((k, i) => { K[k].i = i; K[k].key = 
 
 // Quatre étapes, comme dans la version Mytho : farm, puis combat d'équipe dans l'arène.
 export const STAGES = [
-  { farm: 'Baby Jo en approche', battle: 'La Bataille de Baby Jo', drop: 0, q: [8, 1, 0, 0], respawn: 5, horse: 1 },
-  { farm: 'Testo en approche', battle: 'La Bataille des Hommes', drop: 1, q: [8, 4, 0, 0], respawn: 7, horse: 1.35 },
-  { farm: 'JawLine en approche', battle: 'La Bataille des Giga Chad', drop: 2, q: [8, 4, 2, 0], respawn: 9, horse: 1.8 },
-  { farm: 'Poire au p\'tit déj', battle: 'La Guerre des Dieux', drop: 2, q: [8, 4, 2, 1], respawn: 11, horse: 2.6 },
+  { farm: 'Baby Jo en approche', battle: 'La Bataille de Baby Jo', focus: 0, q: [8, 1, 0, 0], respawn: 5, horse: 1 },
+  { farm: 'Testo en approche', battle: 'La Bataille des Hommes', focus: 1, q: [8, 4, 0, 0], respawn: 7, horse: 1.35 },
+  { farm: 'JawLine en approche', battle: 'La Bataille des Giga Chad', focus: 2, q: [8, 4, 2, 0], respawn: 9, horse: 1.8 },
+  { farm: 'Poire au p\'tit déj', battle: 'La Guerre des Dieux', focus: 2, q: [8, 4, 2, 1], respawn: 11, horse: 2.6 },
 ];
 export const P = { COUNT: 0, FARM: 1, PREP: 2, INTRO: 3, FIGHT: 4, RESULT: 5, ASSAULT: 6, END: 7 };
 export const TIME = { COUNT: 4, FARM: 180, PREP: 12, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
@@ -74,4 +84,4 @@ export const SHOP = [
   { n: 'Cheval de bois', d: 'Attaque le Cœur ennemi', cost: [1200, 1600, 2100, 2700, 3400], ic: 'horse' },
 ];
 // Apparence des tirs : couleur, taille, allongement.
-export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3]];
+export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3], ['#4a4560', .4, 1], ['#fff3a8', .3, 2.8]];

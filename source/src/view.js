@@ -1,17 +1,17 @@
 // Ce que l'écran affiche : les états reçus de l'hôte, lissés entre deux envois.
 import { KN } from './data.js';
 export class View {
-  constructor() { this.heroes = []; this.units = new Map(); this.p = [0, 0, 0, -1]; this.g = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]; this.ems = []; this.zones = []; this.t = -1; this.lastEv = 0; this.off = null; this.delay = .12; this.events = []; this.at = 0; }
+  constructor() { this.heroes = []; this.units = new Map(); this.p = [0, 0, 0, -1]; this.g = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]; this.zones = []; this.t = -1; this.lastEv = 0; this.off = null; this.delay = .12; this.events = []; this.at = 0; }
   get stage() { return this.p[0]; } get step() { return this.p[1]; }
   apply(s, now) {
     if (s.t <= this.t) return false;
     const gap = s.t - this.t; this.t = s.t; this.at = now;
     const o = s.t - now; this.off = this.off === null || Math.abs(o - this.off) > 1 ? o : o > this.off ? this.off + (o - this.off) * .3 : this.off + (o - this.off) * .03;
-    this.p = s.p; this.left = s.p[2]; this.g = s.g; this.ems = s.e; this.zones = s.z;
+    this.p = s.p; this.left = s.p[2]; this.g = s.g; this.zones = s.z;
     s.h.forEach((a, i) => {
-      const h = this.heroes[i] ||= { id: i, q: [] }, [cls, lvl, xp, hp, mhp, x, y, ang, an, cdS, sup, fl, dead, tp, k, d, dmgOut, gold] = a;
+      const h = this.heroes[i] ||= { id: i, q: [] }, [cls, lvl, xp, hp, mhp, x, y, ang, an, cdS, sup, fl, dead, tp, k, d, dmgOut, gold, has] = a;
       if (h.tp !== undefined && h.tp !== tp) h.q = [];
-      Object.assign(h, { cls, lvl, xp, hp, mhp, an, cdS: cdS / 10, sup, fl, dead: dead / 10, tp, k, d, dmgOut, gold, tx: x / 50, ty: y / 50 }); this.sample(h, s.t, x / 50, y / 50, ang / 50, gap);
+      Object.assign(h, { cls, lvl, xp, hp, mhp, an, cdS: cdS / 10, sup, fl, dead: dead / 10, tp, k, d, dmgOut, gold, has, tx: x / 50, ty: y / 50 }); this.sample(h, s.t, x / 50, y / 50, ang / 50, gap);
     });
     for (const id of s.x) this.units.delete(id);
     const seen = s.F ? new Set() : null;

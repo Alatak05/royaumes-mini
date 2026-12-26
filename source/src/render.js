@@ -7,13 +7,14 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vecto
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
 const lerpA = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 
+const SIZE = { 5: 1.25, 6: 1.35, 12: 1.22 };
 export class Render {
   constructor(canvas, labels) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.labels = labels;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#2a1f45'); this.cam = new THREE.PerspectiveCamera(34, 2, 5, 70); this.look = new THREE.Vector3(); this.shake = 0;
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#8a7fb0', 2.3)); const sun = new THREE.DirectionalLight('#fff1d0', 1.7); sun.position.set(-5, 10, 6); this.scene.add(sun);
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true }); this.white = new THREE.MeshBasicMaterial({ color: '#fff' }); this.ghost = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .4 }); this.ice = new THREE.MeshLambertMaterial({ vertexColors: true, color: '#8fd4ff', emissive: '#1f5f9f' }); this.gold = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8a6a10' });
-    this.max = Math.min(window.devicePixelRatio || 1, 2); this.pr = this.max; this.ft = 16; this.slow = 0; this.fast = 0; this.objs = new Map(); this.shots = new Map(); this.fx = []; this.emo = new Map(); this.zo = new Map(); this.dmg = []; this.time = 0;
+    this.max = Math.min(window.devicePixelRatio || 1, 2); this.pr = this.max; this.ft = 16; this.slow = 0; this.fast = 0; this.objs = new Map(); this.shots = new Map(); this.fx = []; this.zo = new Map(); this.dmg = []; this.time = 0;
     this.ground(); this.decor(); this.pools(); this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() {
@@ -59,18 +60,17 @@ export class Render {
     const flat = g => g.rotateX(-Math.PI / 2), B = o => new THREE.MeshBasicMaterial(o);
     this.shadow = inst(flat(new THREE.CircleGeometry(1, 16)), B({ color: '#1b1330', transparent: true, opacity: .28, depthWrite: false }), 96, 1); this.rings = inst(flat(new THREE.RingGeometry(.86, 1.08, 24)), B({ depthWrite: false, transparent: true, opacity: .95 }), 8, 2);
     this.bar = inst(new THREE.PlaneGeometry(1, 1), B({ depthTest: false, transparent: true }), 260, 20); this.parts = inst(new THREE.IcosahedronGeometry(.5, 0), B({}), 180); this.bullet = inst(new THREE.SphereGeometry(.5, 8, 6), B({}), 80); this.bulletIn = inst(new THREE.SphereGeometry(.5, 6, 5), B({ color: '#1b1330', side: THREE.BackSide }), 80);
-    this.P = []; this.disc = flat(new THREE.CircleGeometry(1, 36)); this.ringG = flat(new THREE.RingGeometry(.9, 1, 36)); this.rect = flat(new THREE.PlaneGeometry(1, 1)).translate(.5, 0, 0);
+    this.P = []; this.domeG = new THREE.SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2); this.disc = flat(new THREE.CircleGeometry(1, 36)); this.ringG = flat(new THREE.RingGeometry(.9, 1, 36)); this.rect = flat(new THREE.PlaneGeometry(1, 1)).translate(.5, 0, 0);
     const tri = new THREE.Shape(); tri.moveTo(0, -.5); tri.lineTo(.86, -.5); tri.lineTo(.86, -.5); tri.lineTo(1, 0); tri.lineTo(.86, .5); tri.lineTo(0, .5); this.arrow = flat(new THREE.ShapeGeometry(tri));
     this.aimM = new THREE.Mesh(this.arrow, B({ color: '#fff', transparent: true, opacity: .35, depthWrite: false })); this.aimC = new THREE.Mesh(this.disc, this.aimM.material); this.aimM.renderOrder = this.aimC.renderOrder = 3; this.aimM.visible = this.aimC.visible = false; this.scene.add(this.aimM, this.aimC);
-    const medal = build([['c', '#fff', 0, 0, 0, 1.1, .2, 1.1, 1.57]], .07); this.medal = [0, 1, 2].map(r => { const m = build([['c', RANK_COL[r], 0, 0, 0, 1.15, .2, 1.15, 1.57], ['c', '#fff', 0, 0, .06, .85, .16, .85, 1.57, 0, 0, 1]], .07); return m; });
     this.num = []; for (let i = 0; i < 26; i++) { const e = document.createElement('b'); e.className = 'dmg'; this.labels.append(e); this.num.push({ e, t: 0 }); } this.ni = 0;
     this.names = [0, 1, 2, 3].map(() => { const e = document.createElement('div'); e.className = 'name'; this.labels.append(e); return e; });
-    this.tags = [0, 1, 2, 3, 4, 5].map(() => { const e = document.createElement('div'); e.className = 'tag'; this.labels.append(e); return e; });
+    
   }
   put(m, x, y, z, sx, sy, sz, q, c) { if (m.count >= m.instanceMatrix.count) return; const i = m.count++; m.setMatrixAt(i, M4.compose(V3.set(x, y, z), q || Q0, S3.set(sx, sy, sz))); if (c) m.setColorAt(i, C.set(c)); }
   burst(x, y, z, c, n = 8, v = 4, s = .3) { while (n-- > 0) { if (this.P.length > 175) this.P.shift(); const a = Math.random() * 6.3, k = v * (.4 + Math.random() * .7); this.P.push({ x, y, z, vx: Math.cos(a) * k, vz: Math.sin(a) * k, vy: 2 + Math.random() * v, c: Array.isArray(c) ? c[Math.random() * c.length | 0] : c, s: s * (.6 + Math.random() * .7), t: 0, l: .35 + Math.random() * .3 }); } }
   flat(geo, c, o, life, f) { if (this.fx.length > 36) this.kill(this.fx.shift()); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.renderOrder = 3; m.position.y = .06; this.scene.add(m); const e = { m, t: 0, life, f, o }; f(e, 0); this.fx.push(e); return e; }
-  kill(e) { this.scene.remove(e.m); e.m.material.dispose(); }
+  kill(e) { this.scene.remove(e.m); if (!e.keep) e.m.material.dispose(); }
   number(x, y, z, text, cls) { const n = this.num[this.ni = (this.ni + 1) % this.num.length]; n.t = .7; n.x = x + (Math.random() - .5) * .8; n.y = y; n.z = z; n.e.textContent = text; n.e.className = 'dmg ' + cls; }
   pos(V, id) { return id < 4 ? V.heroes[id] : V.units.get(id); }
   // ---------- effets annoncés par l'hôte ----------
@@ -87,8 +87,9 @@ export class Render {
     else if (k === 'v') { const u = V.heroes[a]; if (u) this.slash(u, b); }
     else if (k === 'f') { for (let i = 0; i < 12; i++) { const w = c + (Math.random() - .5) * .8, s = 7 + Math.random() * 6; this.P.push({ x: a + Math.cos(c) * .8, y: 1, z: b + Math.sin(c) * .8, vx: Math.cos(w) * s, vz: Math.sin(w) * s, vy: .6, c: ['#ffd23b', '#ff8a1f', '#ff4d1f'][i % 3], s: .3 + Math.random() * .4, t: 0, l: d / 13 + .1, nog: 1 }); } if (this.P.length > 175) this.P.splice(0, this.P.length - 175); }
     else if (k === 'l') { const p = e.slice(2); for (let i = 0; i + 3 < p.length; i += 2) this.bolt(p[i], p[i + 1], p[i + 2], p[i + 3]); }
-    else if (k === 'a') { const L = [['#7dff6b', 6], ['#c9b28a', 16], ['#9fe4ff', 20], ['#fff3a8', 16], ['#ff7a1f', 34], ['#b48cff', 8]][a]; this.ringFx(b, c, d, L[0]); this.burst(b, .5, c, [L[0], '#fff'], L[1], 3 + d, .3 + (a === 4 ? .25 : 0)); if (a === 1 || a === 4) if (Math.hypot(b - this.look.x, c - this.look.z) < 14) this.shake = Math.max(this.shake, a === 4 ? .7 : .4); }
+    else if (k === 'a') { const L = [['#7dff6b', 6], ['#c9b28a', 16], ['#9fe4ff', 20], ['#fff3a8', 16], ['#ff7a1f', 34], ['#b48cff', 8], ['#ff2f4f', 26], ['#ff8a1f', 14]][a]; this.ringFx(b, c, d, L[0]); this.burst(b, .5, c, [L[0], '#fff'], L[1], 3 + d, .3 + (a === 4 ? .25 : 0)); if (a === 1 || a === 4) if (Math.hypot(b - this.look.x, c - this.look.z) < 14) this.shake = Math.max(this.shake, a === 4 ? .7 : .4); }
     else if (k === 'o') { const u = V.heroes[a]; if (u && a !== me) this.roll(u); }
+    else if (k === 'j') { this.sword(a, b); this.burst(a, .5, b, ['#fff3a8', '#ffcb2e'], 10, 5, .3); this.shake = Math.max(this.shake, .35); }
     else if (k === 'w') this.warn(a, b, c, d, f, g, h2, e[9]);
     else if (k === 'r') for (let i = 1; i < d; i += 1.3) this.burst(a + Math.cos(c) * i, .3, b + Math.sin(c) * i, ['#7a4f2c', '#58b04e'], 3, 3, .5);
   }
@@ -126,11 +127,11 @@ export class Render {
     this.shake = Math.max(0, this.shake - dt * 1.8); const sh = this.shake * .35, D = this.dist; this.cam.position.set(this.look.x + (Math.random() - .5) * sh, D * .83, this.look.z + D * .56 + (Math.random() - .5) * sh); this.cam.lookAt(this.look.x, 0, this.look.z - .6); this.cam.updateMatrixWorld();
     for (const m of [this.shadow, this.rings, this.bar, this.parts, this.bullet, this.bulletIn]) m.count = 0;
     const vx = D * .34 * Math.max(this.cam.aspect, 1.2) + 4, vz = D * .42 + 4, near = u => Math.abs(u.x - this.look.x) < vx && Math.abs(u.y - this.look.z) < vz, seen = this.seen ||= new Set(); seen.clear();
-    const my = seats[me].team, eyes = V.heroes.filter(h => seats[h.id].team === my && !h.dead && !(h.fl & 128)); let nt = 0;
+    const my = seats[me].team, eyes = V.heroes.filter(h => seats[h.id].team === my && !h.dead && !(h.fl & 128));
     V.heroes.forEach((h, i) => {
       const t = seats[i].team, e = this.names[i], foe = t !== my, bush = inBush(h.x, h.y); h.vis = !(h.dead > 0 || h.fl & 128 || h.hp <= 0) && !(foe && (h.fl & 64 || bush) && !eyes.some(a => Math.hypot(a.x - h.x, a.y - h.y) < (h.fl & 64 ? 1.8 : 4)) && !(h.fireT > this.time));
       if (h.lan !== h.an) { h.lan = h.an; h.fireT = this.time + 1; } if (!h.vis || !near(h)) { e.style.display = 'none'; return; }
-      h.scale = h.fl & 16 ? 1.45 : 1; h.scale *= h.cls === 6 ? 1.35 : h.cls === 5 ? 1.25 : 1.08; const key = h.fl & 4 ? 'frog' : h.cls, o = this.obj(i, key, t); seen.add(i); const mv = i === me ? h.moving : Math.hypot(h.x - (h.ox ?? h.x), h.y - (h.oy ?? h.y)) > dt * 1.2; h.ox = h.x; h.oy = h.y; this.draw(h, o, dt, mv); this.tumble(h, o); if (h.air) o.g.position.y += h.air;
+      h.scale = h.fl & 16 ? 1.45 : 1; h.scale *= SIZE[h.cls] || 1.08; const key = h.fl & 4 ? 'frog' : h.cls, o = this.obj(i, key, t); seen.add(i); const mv = i === me ? h.moving : Math.hypot(h.x - (h.ox ?? h.x), h.y - (h.oy ?? h.y)) > dt * 1.2; h.ox = h.x; h.oy = h.y; this.draw(h, o, dt, mv); this.tumble(h, o); if (h.fl & 2048) { o.g.rotation.y = this.time * 20; if (this.time - (h.spinT || 0) > .16) { h.spinT = this.time; this.ringFx(h.x, h.y, 3.2, '#fff'); } } if (h.fl & 4096) this.put(this.rings, h.x, .5, h.y, 1.2, 1, 1.2, null, '#ff7a1f'); if (h.air) o.g.position.y += h.air;
       this.put(this.shadow, h.x, .02, h.y, .7 * h.scale, 1, .7 * h.scale); this.put(this.rings, h.x, .035, h.y, .85 * h.scale, 1, .85 * h.scale, null, TEAM[t]); if (i === me) this.put(this.rings, h.x, .04, h.y, 1.08 * h.scale, 1, 1.08 * h.scale, null, '#fff');
       if (h.fl & 8) this.put(this.rings, h.x, .9, h.y, 1.3, 1, 1.3, null, '#cfe4ff'); const top = 2.5 * h.scale + .25; this.healthBar(h.x, top, h.y, 1.9, h.hp / h.mhp, TEAM[t]);
       const s = this.proj(h.x, top + .45, h.y); e.style.display = ''; e.style.transform = `translate(${s.x | 0}px,${s.y | 0}px) translate(-50%,-100%)`; const tx = h.lvl + '|' + seats[i].name; if (e._t !== tx) { e._t = tx; e.innerHTML = '<i></i><span></span>'; e.firstChild.textContent = h.lvl; e.lastChild.textContent = seats[i].name; e.style.setProperty('--c', i === me ? '#fff' : t ? '#ff9a9a' : '#9fcaff'); }
@@ -141,10 +142,7 @@ export class Render {
       if (k.pet || k.army) this.put(this.shadow, u.x, .025, u.y, 0, 0, 0); if (u.hp < u.mhp || k.rk > 0 || u.key === 'coeur' || u.key === 'cheval') this.healthBar(u.x, k.h + .7 + (u.key === 'coeur' ? .6 : 0), u.y, u.key === 'coeur' ? 3.6 : k.rk === 3 || u.key === 'cheval' ? 3 : k.rk === 2 ? 2.2 : 1.4, u.hp / u.mhp, u.team === 2 ? '#ffc93b' : TEAM[u.team], u.team === 2 ? k.rk : -1);
     }
     for (const [id, o] of this.objs) if (!seen.has(id)) { this.scene.remove(o.g); this.objs.delete(id); }
-    // Emblèmes de classe
-    const es = new Set(); for (const [id, cls, x, y] of V.ems) { es.add(id); let m = this.emo.get(id); if (!m) { m = new THREE.Mesh(this.medal[rankOf(cls)], this.mat); this.emo.set(id, m); this.scene.add(m); } m.position.set(x, 1 + Math.sin(this.time * 3 + id) * .15, y); m.rotation.y = Math.sin(this.time * 1.5) * .5; this.put(this.shadow, x, .02, y, .6, 1, .6); if (nt < 6 && near({ x, y })) { const e = this.tags[nt++], s = this.proj(x, 2.1, y); e.style.display = ''; e.style.transform = `translate(${s.x | 0}px,${s.y | 0}px) translate(-50%,-100%)`; if (e._t !== cls) { e._t = cls; e.textContent = CLS[cls].n; e.style.background = RANK_COL[rankOf(cls)]; } } }
-    for (; nt < 6; nt++) this.tags[nt].style.display = 'none'; for (const [id, m] of this.emo) if (!es.has(id)) { this.scene.remove(m); this.emo.delete(id); }
-    const zs = new Set(); for (const [id, look, x, y, r, t] of V.zones) { zs.add(id); let m = this.zo.get(id); if (!m) { m = new THREE.Mesh(this.disc, new THREE.MeshBasicMaterial({ color: TEAM[t], transparent: true, opacity: .3, depthWrite: false })); m.position.set(x, .05, y); m.scale.set(r, 1, r); m.renderOrder = 2; this.zo.set(id, m); this.scene.add(m); } if (Math.random() < dt * 40) { const a = Math.random() * 6.3, q = Math.sqrt(Math.random()) * r; this.P.push({ x: x + Math.cos(a) * q, y: 4.5, z: y + Math.sin(a) * q, vx: 0, vz: 0, vy: -14, c: '#fff0c9', s: .16, t: 0, l: .32, nog: 1, tall: 6 }); } }
+    const zs = new Set(); for (const [id, look, x, y, r, t] of V.zones) { zs.add(id); let m = this.zo.get(id); if (!m) { const dome = look === 3; m = new THREE.Mesh(dome ? this.domeG : this.disc, new THREE.MeshBasicMaterial({ color: TEAM[t], transparent: true, opacity: dome ? .26 : .3, depthWrite: false })); m.position.set(x, .05, y); m.scale.set(r, dome ? r * .8 : 1, r); if (dome) this.ringFx(x, y, r, '#fff3a8'); m.renderOrder = 2; this.zo.set(id, m); this.scene.add(m); } if (look !== 3 && Math.random() < dt * 40) { const a = Math.random() * 6.3, q = Math.sqrt(Math.random()) * r; this.P.push({ x: x + Math.cos(a) * q, y: 4.5, z: y + Math.sin(a) * q, vx: 0, vz: 0, vy: -14, c: '#fff0c9', s: .16, t: 0, l: .32, nog: 1, tall: 6 }); } }
     for (const [id, m] of this.zo) if (!zs.has(id)) { this.scene.remove(m); m.material.dispose(); this.zo.delete(id); }
     for (const [id, s] of this.shots) { const d = s.v * dt; s.x += Math.cos(s.a) * d; s.y += Math.sin(s.a) * d; s.left -= d; if (s.left < -1) { this.shots.delete(id); continue; } const L = LOOK[s.look], sz = L[1] * 1.7; Q.setFromAxisAngle(UP, -s.a); const q = Q.clone(); this.put(this.bulletIn, s.x, 1, s.y, sz * L[2] + .12, sz + .12, sz + .12, q); this.put(this.bullet, s.x, 1, s.y, sz * L[2], sz, sz, q, L[0]); if (s.look === 1 && Math.random() < .5) this.P.push({ x: s.x, y: 1, z: s.y, vx: 0, vz: 0, vy: 1, c: '#ffd23b', s: .4, t: 0, l: .25, nog: 1 }); }
     this.P = this.P.filter(p => { p.t += dt; if (p.t > p.l) return false; if (!p.nog) p.vy -= 14 * dt; p.x += p.vx * dt; p.y = Math.max(.1, p.y + p.vy * dt); p.z += p.vz * dt; const s = p.s * (1 - p.t / p.l * .9); this.put(this.parts, p.x, p.y, p.z, s, s * (p.tall || 1), s, null, p.c); return true; });
@@ -156,7 +154,9 @@ export class Render {
     this.r.render(this.scene, this.cam);
   }
   proj(x, y, z) { const v = this._v ||= new THREE.Vector3(); v.set(x, y, z).project(this.cam); return { x: (v.x * .5 + .5) * this.w, y: (-v.y * .5 + .5) * this.h }; }
-  clear() { for (const o of this.objs.values()) this.scene.remove(o.g); this.objs.clear(); this.shots.clear(); this.fx.forEach(e => this.kill(e)); this.fx = []; this.P = []; for (const m of [...this.emo.values(), ...this.zo.values()]) this.scene.remove(m); this.emo.clear(); this.zo.clear(); }
+  clear() { for (const o of this.objs.values()) this.scene.remove(o.g); this.objs.clear(); this.shots.clear(); this.fx.forEach(e => this.kill(e)); this.fx = []; this.P = []; for (const m of [...this.zo.values()]) this.scene.remove(m); this.zo.clear(); }
+  // Jugement : une grande épée de lumière plantée dans le sol.
+  sword(x, y) { const m = new THREE.Mesh(this.swordG ||= build([['b', '#fff3a8', 0, 1.6, 0, .34, 2.6, .12], ['p', '#fff3a8', 0, .2, 0, .34, .5, .12, 3.14], ['b', '#ffcb2e', 0, 3, 0, 1.1, .2, .2], ['c', '#9a5b2c', 0, 3.4, 0, .16, .7, .16]], .06), this.mat); this.scene.add(m); const e = { m, t: 0, life: .6, keep: 1, f: (e, t) => { m.position.set(x, Math.max(0, 6 - t * 30) - (t > .75 ? (t - .75) * 12 : 0), y); } }; e.f(e, 0); this.fx.push(e); }
   // Roulade : le personnage tourne sur lui-même autour de son centre.
   roll(h) { h.rollT = this.time; this.burst(h.x, .2, h.y, ['#fff', '#d9d2ea'], 7, 3, .25); }
   tumble(h, o) {

@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8"><title>Royaumes des Dômes Mini</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237a5cff'/%3E%3Cpath d='M16 4l8 10-8 14L8 14z' fill='%23ffcb2e'/%3E%3C/svg%3E"><meta name="theme-color" content="#2a1f45">
-<meta name="description" content="Jeu mobile en 2 contre 2 : chasse les monstres, gagne des classes, détruis le Cœur ennemi.">
+<meta name="description" content="Jeu mobile en 2 contre 2 : chasse les monstres, achète des classes, détruis le Cœur ennemi.">
 <!--CSS--></head><body>
 <canvas id="c"></canvas><div id="labels"></div>
 <div id="hud" hidden>
@@ -18,7 +18,7 @@
 </div>
 <section id="home" class="screen">
   <h1>Royaumes <br>des Dômes <em>Mini</em></h1>
-  <div class="cols"><div class="card"><h2>Ta classe de départ</h2><div id="pick"></div><button id="infoBtn" class="link">Voir les attaques des 9 classes</button></div>
+  <div class="cols"><div class="card"><h2>Tout le monde commence Chevalier</h2><div id="pick"></div><p>Gagne de l'or, puis achète une autre classe au château.</p><button id="infoBtn" class="link">Voir les attaques des 13 classes</button></div>
   <div class="card"><label for="name">Ton pseudo</label><input id="name" maxlength="12" autocomplete="off" spellcheck="false"><button id="create" class="big">Créer une partie</button>
   <div class="row" id="joinRow"><input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Code de la partie"><button id="join">Rejoindre</button></div><button id="solo" class="alt">Jouer avec des bots</button><p id="homeMsg"></p></div></div>
 </section>
