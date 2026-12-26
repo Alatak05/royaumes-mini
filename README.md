@@ -2,6 +2,8 @@
 
 Jeu mobile en 2 contre 2, dans le navigateur. Quatre étapes : 3 min de farm, puis un combat dans l'arène.
 
+Le site publié est à la racine. Le code est dans `source/` ; les chemins ci-dessous partent de là.
+
 - `src/data.js` : tous les chiffres (héros, monstres, prix, durées)
 - `src/map.js` : la carte, dessinée en texte, et les déplacements
 - `src/sim.js` : les règles et les bots, sans affichage
