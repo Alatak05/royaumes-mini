@@ -1,5 +1,5 @@
 import { Render } from './render.js'; import { View } from './view.js'; import { Sim } from './sim.js'; import { Room, Direct } from './net.js'; import qrcode from './qrcode.mjs';
-import { CLS, K, KN, STAGES, P, SHOP, TEAM, TEAM_NAME, RANKS, RANK_COL, LV_MAX, rankOf } from './data.js';
+import { CLS, K, KN, STAGES, P, SHOP, TEAM, TEAM_NAME, RANKS, RANK_COL, LV_MAX, LV_UP, UP_BONUS, rankOf } from './data.js';
 import { collide, solid, cellAt, clearShot, grid, COLS, MAP_ROWS, HEART_X, inBush } from './map.js'; import { ICON, ICONS } from './icons.js';
 
 const $ = id => document.getElementById(id), now = () => performance.now() / 1000, rid = n => Array.from({ length: n }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.random() * 32 | 0]).join('');
@@ -100,13 +100,13 @@ addEventListener('keyup', e => { if (!keys.delete(e.code)) return; keyMove(); if
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
 
 // ---------- écrans ----------
-const show = s => { for (const k of ['home', 'lobby', 'end']) $(k).hidden = k !== s; $('hud').hidden = s !== 'play'; $('labels').hidden = s !== 'play'; document.body.classList.toggle('play', s === 'play'); screenNow = s; }; let screenNow = 'home';
+const show = s => { $('info').hidden = true; for (const k of ['home', 'lobby', 'end']) $(k).hidden = k !== s; $('hud').hidden = s !== 'play'; $('labels').hidden = s !== 'play'; document.body.classList.toggle('play', s === 'play'); screenNow = s; }; let screenNow = 'home';
 let bt; const banner = (a, b = '', t = 3) => { const e = $('banner'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b; e.classList.add('on'); clearTimeout(bt); bt = setTimeout(() => e.classList.remove('on'), t * 1000); }, toast = a => banner('', a, 3);
 const mmss = t => { t = Math.max(0, Math.ceil(t)); return (t / 60 | 0) + ':' + String(t % 60).padStart(2, '0'); };
 async function wide() { try { if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {} try { wake = await navigator.wakeLock?.request('screen'); } catch {} } let wake;
 document.addEventListener('visibilitychange', async () => { if (!document.hidden && G && !G.over) try { wake = await navigator.wakeLock?.request('screen'); } catch {} });
 
-function begin(seats, o) { G?.end(); R.clear(); $('banner').classList.remove('on'); $('shop').hidden = true; G = new Game(seats, o); hud = {}; show('play'); R.resize(); }
+function begin(seats, o) { G?.end(); R.clear(); $('banner').classList.remove('on'); $('shop').hidden = $('info').hidden = true; G = new Game(seats, o); hud = {}; show('play'); R.resize(); }
 const TXT = {
   farm: s => banner(STAGES[s].farm, `Étape ${s + 1} sur 4 : les monstres ${RANKS[STAGES[s].drop]} lâchent des classes`, 4), prep: s => banner('Préparation', 'Dépense l\'or de l\'équipe au château', 3), battle: s => banner(STAGES[s].battle, 'Combat 2 contre 2, sans retour en jeu', 3.2), fight: () => banner('Combattez !', '', 1.2),
   won: w => { const m = G.seats[G.me].team; banner(w < 0 ? 'Égalité' : w === m ? 'Bataille gagnée !' : 'Bataille perdue', w < 0 ? '' : w === m ? 'Votre cheval de bois part à l\'attaque' : 'Un cheval de bois arrive : défendez votre Cœur', 3.6); tune(w === m ? [523, 659, 784, 1046] : [392, 330, 262]); },
@@ -116,7 +116,7 @@ let hud = {}; const set = (k, v, f) => { if (hud[k] !== v) { hud[k] = v; f(v); }
 function events() {
   const V = G.view; for (const e of V.events.splice(0)) {
     R.event(e, V, G.me); const [, k, a, b] = e;
-    if (k === 'm') { TXT[a]?.(b); if (a === 'farm' || a === 'battle') tune([392, 523]); } else if (k === 'v' && a === G.me) snd(220, .1, 'triangle', .1, 90); else if (k === 's') { if (Math.hypot(e[3] - R.look.x, e[4] - R.look.z) < 11) snd(520 + e[8] * 30, .09, 'square', .022, 260, 'shot'); } else if (k === 'd' && a === G.me) snd(150, .12, 'sawtooth', .07, 70); else if (k === 'd' && e[4] === G.me) snd(300, .05, 'square', .025, 180, 'hit'); else if (k === 'g' && e[5] === G.seats[G.me].team) snd(880, .1, 'square', .03, 1320); else if (k === 'u' && a === G.me) tune([659, 880], .08); else if (k === 'c' && a === G.me) { tune([523, 659, 784], .08); banner(CLS[b].n + ' !', CLS[b].role, 2.2); } else if (k === 'b' && G.seats[a].team === G.seats[G.me].team) { tune([600, 900], .07); toast(`${SHOP[b].n} : niveau ${e[4]}`); hud.shop = null; }
+    if (k === 'm') { TXT[a]?.(b); if (a === 'farm' || a === 'battle') tune([392, 523]); } else if (k === 'v' && a === G.me) snd(220, .1, 'triangle', .1, 90); else if (k === 's') { if (Math.hypot(e[3] - R.look.x, e[4] - R.look.z) < 11) snd(520 + e[8] * 30, .09, 'square', .022, 260, 'shot'); } else if (k === 'd' && a === G.me) snd(150, .12, 'sawtooth', .07, 70); else if (k === 'd' && e[4] === G.me) snd(300, .05, 'square', .025, 180, 'hit'); else if (k === 'g' && e[5] === G.seats[G.me].team) snd(880, .1, 'square', .03, 1320); else if (k === 'u' && a === G.me) tune([659, 880], .08); else if (k === 'c' && a === G.me) { tune([523, 659, 784], .08); banner(CLS[b].n + ' !', `${CLS[b].role}. Touche ton portrait pour voir tes attaques`, 3); } else if (k === 'b' && G.seats[a].team === G.seats[G.me].team) { tune([600, 900], .07); toast(`${SHOP[b].n} : niveau ${e[4]}`); hud.shop = null; }
   }
 }
 function paint() {
@@ -196,6 +196,18 @@ $('solo').onclick = () => { saveName(); soloPlay(); }; $('back').onclick = () =>
 $('share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Royaumes des Dômes Mini', url: link() }); else { await navigator.clipboard.writeText(link()); $('share').textContent = 'Lien copié'; } } catch {} };
 $('again').onclick = () => { if (G?.solo) soloPlay(); else launch(); }; $('endHome').onclick = () => { leave(); clearHash(); show('home'); }; let q0 = 0; $('quit').onclick = () => { if (now() - q0 < 3) { leave(); clearHash(); show('home'); } else { q0 = now(); toast('Touche encore ✕ pour quitter la partie'); } };
 const clearHash = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch {} };
+// Fiche des classes : ce que fait chaque attaque, avec les chiffres du moment pour ma classe.
+const secs = v => String(v).replace('.', ',') + ' s';
+function facts(s, mul, slot) {
+  const o = []; if (s.dmg) o.push(Math.round(s.dmg * mul) + ' dégâts' + (s.count ? ' par flèche' : '')); if (s.dps) o.push(Math.round(s.dps * mul) + ' dégâts par seconde pendant ' + secs(s.t));
+  if (s.heal) o.push('soin de ' + Math.round(s.heal * 100) + ' % de la vie'); if (s.stun) o.push('étourdit ' + secs(s.stun)); o.push(slot === 0 ? 'toutes les ' + secs(s.cd) : slot === 1 ? 'recharge : ' + secs(s.cd) : 'se charge en touchant les ennemis'); const t = o.join(' · '); return t[0].toUpperCase() + t.slice(1);
+}
+function sheet(i) {
+  const h = G?.view.heroes[G.me], mine = h?.cls === i, mul = mine ? (1 + LV_UP * (h.lvl - 1)) * (1 + UP_BONUS * G.view.g[G.seats[G.me].team][2]) : 1, c = CLS[i], I = $('info');
+  I.innerHTML = `<div class="box"><h2><span>${c.n} <small>Rang ${RANKS[rankOf(i)]} · ${c.role} · ${c.hp} de vie au niveau 1</small></span><button class="x">Fermer</button></h2><div class="all">` + [0, 1, 2].map(r => `<span style="color:${RANK_COL[r]}">${RANKS[r]}</span>` + [0, 1, 2].map(k => r * 3 + k).map(k => `<button data-i="${k}" aria-label="${CLS[k].n}" class="${k === i ? 'on' : ''}"><img src="${pics[k]}" alt=""></button>`).join('')).join('') + '</div><div>' + [['Attaque', c.atk, '#ff5340'], ['Sort', c.s, '#3f8fff'], ['Super', c.u, '#6b5a9a']].map(([t, s, col], j) => `<div class="mv"><i style="background:${col}"><svg viewBox="0 0 24 24">${ICON[ICONS[i][j]]}</svg></i><div><b>${t} : ${s.n}</b><small>${s.d}</small><em>${facts(s, mul, j)}</em></div></div>`).join('') + '</div></div>';
+  I.hidden = false; I.querySelector('.x').onclick = () => { I.hidden = true; }; for (const b of I.querySelectorAll('.all button')) b.onclick = () => sheet(+b.dataset.i);
+}
+$('info').onclick = e => { if (e.target === $('info')) $('info').hidden = true; }; $('infoBtn').onclick = () => sheet(me.cls); $('mePicB').onclick = () => { const h = G?.view.heroes[G.me]; if (h) sheet(h.cls); };
 function picker() { $('pick').replaceChildren(...[0, 1, 2].map(i => { const b = document.createElement('button'); b.innerHTML = `<img src="${pics[i]}" alt="">${CLS[i].n}<small>${CLS[i].role}</small>`; b.className = i === me.cls ? 'on' : ''; b.onclick = () => { me.cls = i; store.set('rddCls', i); picker(); }; return b; })); }
 
 // ---------- boucle ----------

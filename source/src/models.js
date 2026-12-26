@@ -81,7 +81,7 @@ const MON = {
 };
 const cache = new Map();
 export function model(key, team) {
-  const id = key + (team ?? ''); let m = cache.get(id); if (m) return m;
+  const id = key + '|' + team; let m = cache.get(id); if (m) return m;
   const t = team < 2 ? TEAM[team] : '#c04bff', def = typeof key === 'number' ? HEROES[key](t) : MON[key](t); m = { parts: {}, hop: def.hop, float: def.float };
   for (const k of ['body', 'armL', 'armR', 'legL', 'legR']) if (def[k]) m.parts[k] = { geo: build(def[k].g, key === 'golem' || key === 'cheval' || key === 'arbre' ? .06 : .042), p: def[k].p, wing: def[k].wing, wheel: def[k].wheel, gem: def[k].gem };
   cache.set(id, m); return m;

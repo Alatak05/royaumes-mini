@@ -7,7 +7,7 @@
 <canvas id="c"></canvas><div id="labels"></div>
 <div id="hud" hidden>
   <div id="stickZone"></div><div id="stick"><i></i></div>
-  <div id="me"><img id="mePic" alt=""><div><b id="meName"></b><div id="xp"><i></i><span></span></div></div></div>
+  <div id="me"><button id="mePicB" aria-label="Voir mes attaques"><img id="mePic" alt=""><i>?</i></button><div><b id="meName"></b><div id="xp"><i></i><span></span></div></div></div>
   <div id="top"><div class="heart h0"><i></i><span></span></div><div id="clock"><b></b><small></small></div><div class="heart h1"><i></i><span></span></div></div>
   <div id="purse"><i class="coin"></i><b>0</b></div>
   <canvas id="map" width="200" height="136"></canvas><button id="quit" aria-label="Quitter">✕</button>
@@ -18,7 +18,7 @@
 </div>
 <section id="home" class="screen">
   <h1>Royaumes <br>des Dômes <em>Mini</em></h1>
-  <div class="cols"><div class="card"><h2>Ta classe de départ</h2><div id="pick"></div></div>
+  <div class="cols"><div class="card"><h2>Ta classe de départ</h2><div id="pick"></div><button id="infoBtn" class="link">Voir les attaques des 9 classes</button></div>
   <div class="card"><label for="name">Ton pseudo</label><input id="name" maxlength="12" autocomplete="off" spellcheck="false"><button id="create" class="big">Créer une partie</button>
   <div class="row" id="joinRow"><input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Code de la partie"><button id="join">Rejoindre</button></div><button id="solo" class="alt">Jouer avec des bots</button><p id="homeMsg"></p></div></div>
 </section>
@@ -27,5 +27,5 @@
   <div class="card"><div class="teams"><ul id="t0"></ul><em>VS</em><ul id="t1"></ul></div><p id="status"></p><div class="row"><button id="swap" class="alt">Changer d'équipe</button><button id="start" class="big">Lancer</button></div><button id="back" class="link">Quitter</button></div></div>
 </section>
 <section id="end" class="screen" hidden><h1 id="endTitle"></h1><p id="endWhy"></p><div id="endTable"></div><div class="row"><button id="again" class="big">Revanche</button><button id="endHome" class="alt">Accueil</button></div></section>
-<div id="turn"><div>↻</div><p>Tourne ton téléphone à l'horizontale</p><button id="upright" class="alt">Jouer à la verticale</button></div><div id="load">Chargement…</div>
+<div id="info" hidden></div><div id="turn"><div>↻</div><p>Tourne ton téléphone à l'horizontale</p><button id="upright" class="alt">Jouer à la verticale</button></div><div id="load">Chargement…</div>
 <!--JS--></body></html>

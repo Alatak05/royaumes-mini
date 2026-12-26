@@ -7,23 +7,23 @@ export const XP = [20, 80, 180, 500], GOLD = [45, 90, 180, 450], XP_HERO = 120;
 
 // Neuf héros différents, trois par rang. cls = rang * 3 + place.
 export const CLS = [
-  { n: 'Chevalier', role: 'Solide, au contact', hp: 3500, spd: 5.7, r: .62, col: '#c9d3e0', atk: { k: 'melee', dmg: 320, cd: .62, range: 2.7, arc: 1.15 },
+  { n: 'Chevalier', role: 'Solide, au contact', hp: 3500, spd: 5.7, r: .62, col: '#c9d3e0', atk: { n: 'Épée', d: 'Tranche les ennemis devant toi', k: 'melee', dmg: 320, cd: .62, range: 2.7, arc: 1.15 },
     s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 520, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 5, heal: .3 } },
-  { n: 'Magicien', role: 'Explosions à distance', hp: 2200, spd: 5.9, r: .55, col: '#ff7a2f', atk: { k: 'shot', dmg: 350, cd: .68, range: 8.5, v: 17, look: 0 },
+  { n: 'Magicien', role: 'Explosions à distance', hp: 2200, spd: 5.9, r: .55, col: '#ff7a2f', atk: { n: 'Étincelle', d: 'Lance un projectile de feu', k: 'shot', dmg: 350, cd: .68, range: 8.5, v: 17, look: 0 },
     s: { n: 'Boule de feu', d: 'Explose en touchant', cd: 6, k: 'shot', dmg: 900, range: 10, v: 14, look: 1, splash: 2.6, r: .5 }, u: { n: 'Givre', d: 'Gèle tout autour de toi', k: 'nova', r: 5, dmg: 700, stun: 2 } },
-  { n: 'Archer', role: 'Tire très loin', hp: 2300, spd: 6.1, r: .55, col: '#4fbf4a', atk: { k: 'shot', dmg: 290, cd: .55, range: 10.5, v: 24, look: 5 },
+  { n: 'Archer', role: 'Tire très loin', hp: 2300, spd: 6.1, r: .55, col: '#4fbf4a', atk: { n: 'Flèche', d: 'Tire très loin et très vite', k: 'shot', dmg: 290, cd: .55, range: 10.5, v: 24, look: 5 },
     s: { n: 'Rafale', d: '6 flèches en éventail', cd: 6, k: 'shot', dmg: 300, range: 9.5, v: 23, look: 5, count: 6, fan: .13 }, u: { n: 'Pluie de flèches', d: 'Une zone reste sous les flèches', k: 'zone', range: 10, r: 3.6, t: 4, dps: 640, look: 1 } },
-  { n: 'Nécromancien', role: 'Invoque des squelettes', hp: 2900, spd: 5.9, r: .55, col: '#7dff6b', atk: { k: 'shot', dmg: 390, cd: .7, range: 8, v: 15, look: 6 },
+  { n: 'Nécromancien', role: 'Invoque des squelettes', hp: 2900, spd: 5.9, r: .55, col: '#7dff6b', atk: { n: 'Crâne maudit', d: 'Lance un projectile à distance', k: 'shot', dmg: 390, cd: .7, range: 8, v: 15, look: 6 },
     s: { n: 'Squelettes', d: 'Appelle 3 squelettes', cd: 11, k: 'sum', pet: 'squel', count: 3 }, u: { n: 'Armée des morts', d: '6 squelettes d\'un coup', k: 'sum', pet: 'squel', count: 6 } },
-  { n: 'Ninja', role: 'Rapide et sournois', hp: 3300, spd: 6.7, r: .55, col: '#5b4bff', atk: { k: 'melee', dmg: 260, cd: .36, range: 2.4, arc: 1 },
+  { n: 'Ninja', role: 'Rapide et sournois', hp: 3300, spd: 6.7, r: .55, col: '#5b4bff', atk: { n: 'Lames jumelles', d: 'Frappe très vite, de tout près', k: 'melee', dmg: 260, cd: .36, range: 2.4, arc: 1 },
     s: { n: 'Lame éclair', d: 'Traverse les ennemis', cd: 5, k: 'dash', dist: 7.5, dmg: 850, stun: 0 }, u: { n: 'Ombre', d: 'Invisible 5 s, prochain coup ×4', k: 'stealth', t: 5, mul: 4 } },
-  { n: 'Tank', role: 'Gros chevalier, encaisse tout', hp: 4600, spd: 5.5, r: .78, col: '#7f93b5', atk: { k: 'melee', dmg: 330, cd: .8, range: 2.9, arc: 1.3 },
+  { n: 'Tank', role: 'Gros chevalier, encaisse tout', hp: 4600, spd: 5.5, r: .78, col: '#7f93b5', atk: { n: 'Marteau', d: 'Frappe large les ennemis devant toi', k: 'melee', dmg: 330, cd: .8, range: 2.9, arc: 1.3 },
     s: { n: 'Provocation', d: 'Étourdit et attire les monstres sur toi', cd: 8, k: 'taunt', r: 4.5, dmg: 350, stun: .8, t: 1.2 }, u: { n: 'Mur d\'acier', d: 'Soigne et protège toute l\'équipe 5 s', k: 'wall', r: 9, t: 5, heal: .2 } },
-  { n: 'Géant', role: 'Énorme, écrase tout', hp: 6400, spd: 5.6, r: .85, col: '#d98c4a', atk: { k: 'melee', dmg: 680, cd: .78, range: 3.3, arc: 1.3 },
+  { n: 'Géant', role: 'Énorme, écrase tout', hp: 6400, spd: 5.6, r: .85, col: '#d98c4a', atk: { n: 'Massue', d: 'Gros coup large autour de lui', k: 'melee', dmg: 680, cd: .78, range: 3.3, arc: 1.3 },
     s: { n: 'Séisme', d: 'Saute et écrase la zone', cd: 7, k: 'jump', range: 7.5, r: 3.3, dmg: 1250, stun: .7 }, u: { n: 'Colère du titan', d: 'Grandit 8 s, dégâts +50 %', k: 'titan', t: 8, heal: .25 } },
-  { n: 'Archimage', role: 'Foudre et météore', hp: 3500, spd: 6, r: .58, col: '#5fd8ff', atk: { k: 'shot', dmg: 640, cd: .7, range: 9, v: 18, look: 4, splash: 1.5 },
+  { n: 'Archimage', role: 'Foudre et météore', hp: 3500, spd: 6, r: .58, col: '#5fd8ff', atk: { n: 'Orbe de foudre', d: 'Explose en touchant', k: 'shot', dmg: 640, cd: .7, range: 9, v: 18, look: 4, splash: 1.5 },
     s: { n: 'Éclair', d: 'Saute sur 4 ennemis', cd: 6, k: 'chain', range: 9, dmg: 1050, hops: 4 }, u: { n: 'Météore', d: 'Énorme explosion', k: 'meteor', range: 9, r: 4, dmg: 3000, wait: .9, stun: .5 } },
-  { n: 'Dragonnier', role: 'Crache le feu', hp: 4700, spd: 5.9, r: .65, col: '#ff4d3d', atk: { k: 'melee', dmg: 340, cd: .4, range: 5, arc: .5, fire: 1 },
+  { n: 'Dragonnier', role: 'Crache le feu', hp: 4700, spd: 5.9, r: .65, col: '#ff4d3d', atk: { n: 'Souffle de feu', d: 'Brûle les ennemis devant toi', k: 'melee', dmg: 340, cd: .4, range: 5, arc: .5, fire: 1 },
     s: { n: 'Lance ardente', d: 'Traverse et brûle en ligne', cd: 6, k: 'shot', dmg: 1200, range: 11, v: 20, look: 1, r: .7, pierce: 1 }, u: { n: 'Dragon', d: 'Ton dragon combat avec toi', k: 'sum', pet: 'dragon', count: 1 } },
 ];
 export const rankOf = c => c / 3 | 0;
