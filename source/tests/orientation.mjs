@@ -1,0 +1,15 @@
+// Chaque joueur marche, puis attaque, dans 4 directions : tous les écrans doivent montrer son personnage tourné dans le bon sens.
+import { chromium } from 'playwright-core'; import { spawn } from 'child_process';
+const srv = spawn('node', ['tests/relay.mjs'], { stdio: 'inherit' }), quit = c => { srv.kill(); process.exit(c); }, sleep = ms => new Promise(r => setTimeout(r, ms)), errs = []; process.on('unhandledRejection', e => { console.log(String(e).slice(0, 600)); quit(1); }); await sleep(1200);
+const b = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), url = 'http://localhost:8000/?relay=ws://localhost:9001,ws://localhost:9002';
+const ps = []; for (let i = 0; i < 3; i++) { const p = await (await b.newContext({ viewport: { width: 640, height: 300 }, hasTouch: true })).newPage(); p.on('pageerror', e => errs.push(e.stack.slice(0, 300))); await p.goto(url + (i ? '#' + await ps[0].textContent('#codeBig') : '')); await p.waitForSelector('#load', { state: 'detached', timeout: 60000 }); await p.evaluate(() => { __g.R.r.render = () => {}; }); await p.click(i ? '#join' : '#create'); if (i) await p.waitForFunction(() => /lance la/.test(document.querySelector('#status').textContent), null, { timeout: 20000 }); ps.push(p); }
+await sleep(500); await ps[0].click('#start'); for (const p of ps) await p.waitForFunction(() => window.__g?.G?.view.heroes.length === 4, null, { timeout: 20000 }); await sleep(4800); const ids = await Promise.all(ps.map(p => p.evaluate(() => __g.G.me)));
+await ps[0].evaluate(() => { const S = __g.G.sim; S.step = 1; S.left = 119; S.bot = () => {}; for (const u of [...S.units.values()]) if (u.team === 2) S.units.delete(u.id); S.wildSpawn = () => {}; });
+let ko = 0; for (const mode of ['marche', 'attaque']) for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+  await ps[0].evaluate(ids => ids.forEach((id, i) => { const S = __g.G.sim; S.warp(S.heroes[id], -30 + i * 2, i * 2 - 2); }), ids); await sleep(400);
+  await Promise.all(ps.map(p => p.evaluate(([x, y, m]) => { if (m === 'marche') { __g.pad.mx = x; __g.pad.my = y; } else { __g.pad.fire = true; __g.pad.ax = x; __g.pad.ay = y; } }, [x, y, mode]))); await sleep(750);
+  const seen = await Promise.all(ps.map(p => p.evaluate(ids => ids.map(id => { const o = __g.R.objs.get(id); return o ? [Math.sin(o.g.rotation.y), Math.cos(o.g.rotation.y), __g.G.view.heroes[id].ang] : null; }), ids)));
+  await Promise.all(ps.map(p => p.evaluate(() => { const q = __g.pad; q.mx = q.my = q.ax = q.ay = 0; q.fire = false; }))); await sleep(200);
+  const bad = []; seen.forEach((l, i) => l.forEach((o, j) => { if (!o || o[0] * x + o[1] * y < .9) bad.push(`écran ${i + 1} voit J${j + 1} ${o ? 'avant=' + o.slice(0, 2).map(v => v.toFixed(1)) + ' ang=' + o[2].toFixed(2) : 'absent'}`); })); ko += bad.length; console.log(bad.length ? 'RATE ' : 'OK   ', mode, [x, y].join(), bad.join(' | '));
+}
+console.log('ERREURS', errs); await b.close(); quit(ko ? 1 : 0);

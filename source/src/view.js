@@ -35,7 +35,8 @@ export class View {
     const lerp = u => {
       const q = u.q; if (!q.length) return; let i = q.length - 1; while (i > 0 && q[i].t > t) i--; const a = q[i], b = q[i + 1] || a, f = b === a ? 0 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
       u.x = a.x + (b.x - a.x) * f; u.y = a.y + (b.y - a.y) * f;
-      if (b === a && i > 0 && t > a.t) { const p = q[i - 1], g = a.t - p.t, e = Math.min(.09, t - a.t), vx = (a.x - p.x) / g, vy = (a.y - p.y) / g; if (g > 0 && vx * vx + vy * vy < 90) { u.x += vx * e; u.y += vy * e; } } // un envoi en retard : on continue un court instant let d = b.a - a.a; d = Math.atan2(Math.sin(d), Math.cos(d)); u.ang = a.a + d * f;
+      // Un envoi en retard : on continue un court instant sur la même lancée.
+      if (b === a && i > 0 && t > a.t) { const p = q[i - 1], g = a.t - p.t, e = Math.min(.09, t - a.t), vx = (a.x - p.x) / g, vy = (a.y - p.y) / g; if (g > 0 && vx * vx + vy * vy < 90) { u.x += vx * e; u.y += vy * e; } } let d = b.a - a.a; d = Math.atan2(Math.sin(d), Math.cos(d)); u.ang = a.a + d * f;
     };
     for (const h of this.heroes) lerp(h); for (const u of this.units.values()) lerp(u);
     if (this.step !== 7) this.left = Math.max(0, this.p[2] - (now - this.at));

@@ -65,7 +65,7 @@ class Game {
     const c = CLS[h.cls], s = c.atk, a = pad.ax || pad.ay ? Math.atan2(pad.ay, pad.ax) : this.auto(s.range).a; m.cdA = Math.ceil(s.cd * (h.fl & 4096 ? .75 : 1) * 30) / 30 + .01; this.pose(h, a); h.r0 = c.r;
     if (s.k === 'melee') { R.mineHit(h, s, a, h.fl & 16); snd(220, .1, 'triangle', .1, 90); } else { R.mineShot(h, s, a); snd(520 + s.look * 30, .09, 'square', .022, 260, 'shot'); }
   }
-  pose(h, a) { const m = this.my; m.shotN = (m.shotN || 0) + 1; h.anL = m.shotN % 100; m.fireA = a; m.fire = now() + .35; h.ang = a; }
+  pose(h, a) { const m = this.my; m.shotN = (m.shotN || 0) + 1; h.anL = m.shotN % 100; m.fireA = m.ang = a; m.fire = now() + .35; h.ang = a; }
   // L'hôte ne répond plus : le joueur suivant reprend la partie avec le dernier état reçu.
   takeOver(t) {
     const alive = [me, ...peers.values()].filter(p => p.id !== this.hostId && this.seats.some(s => s.pid === p.id) && (p === me || t - p.seen < 3.2)).sort((a, b) => a.j - b.j);
@@ -82,7 +82,7 @@ class Game {
     if (m.dash) { const d = m.dash; d.t -= dt; for (let i = 0; i < 3; i++) { m.x += Math.cos(d.a) * d.v * dt / 3; m.y += Math.sin(d.a) * d.v * dt / 3; if (!d.jump) collide(m, .5); } if (d.jump) h.air = Math.sin(Math.max(0, 1 - d.t / d.T) * Math.PI) * 2.6; if (d.t <= 0) { m.dash = null; for (let i = 0; i < 6 && (i === 0 || solid(cellAt(m.x, m.y))); i++) collide(m, .55); } }
     else if (can && (pad.mx || pad.my)) { const v = c.spd * (h.fl & 2 ? .6 : 1) * (h.fl & 4096 ? 1.25 : 1) * dt; m.x += pad.mx * v; m.y += pad.my * v; collide(m, .5); m.ang = Math.atan2(pad.my, pad.mx); }
     if (st === P.PREP || st === P.COUNT) { const b = this.seats[this.me].team ? HEART_X - 5 : 5 - HEART_X; m.x = Math.max(b - 7, Math.min(b + 7, m.x)); m.y = Math.max(-7, Math.min(7, m.y)); }
-    h.moving = can && !!(pad.mx || pad.my || m.dash); h.x = m.x; h.y = m.y; if (!this.host) { if (m.fire > now()) h.ang = m.fireA; else h.ang = m.ang; } else { if (h.pan !== h.an) { h.pan = h.an; m.fire = now() + .35; } if (!(m.fire > now())) h.ang = m.ang; }
+    h.moving = can && !!(pad.mx || pad.my || m.dash); h.x = m.x; h.y = m.y; if (!this.host) { if (m.fire > now()) h.ang = m.fireA; else h.ang = m.ang; } else { if (h.pan !== h.an) { h.pan = h.an; m.fire = now() + .35; m.ang = this.sim.heroes[this.me].ang; } if (!(m.fire > now())) h.ang = m.ang; }
     // Le temps que l'hôte confirme, un sort lancé reste affiché comme utilisé.
     if (m.lock?.[1] > now()) h.cdS = Math.max(h.cdS, c.s.cd - .8); if (m.lock?.[2] > now()) h.sup = Math.min(h.sup, 20);
     const w = m.want; if (w) { m.want = null; if (now() < w.t) w.f(w.t); }
