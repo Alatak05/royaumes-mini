@@ -18,8 +18,8 @@ addEventListener('pointerdown', wakeAudio, true);
 // ---------- une partie ----------
 class Game {
   constructor(seats, o) {
-    Object.assign(this, { id: o.id, seats, host: o.host, ep: o.ep || 1, hostId: o.hostId, solo: !!o.solo, view: new View(), sim: null, acc: 0, sendT: 0, fullT: 0, evs: [], prev: [], links: new Map(), casts: [], castId: Date.now() % 1e6 * 100, inT: 0, heard: now(), over: false });
-    this.me = seats.findIndex(s => s.pid === me.id); this.my = { x: 0, y: 0, tp: -1, dash: null, ang: 0 }; if (this.host) { this.sim = new Sim(seats); this.view.delay = .05; } else this.view.delay = .13;
+    Object.assign(this, { id: o.id, seats, host: o.host, ep: o.ep || 1, hostId: o.hostId, solo: !!o.solo, view: new View(), sim: null, acc: 0, ch: [{ per: .05, keep: .18 }, { per: .1, keep: .36 }], log: [], links: new Map(), casts: [], castId: Date.now() % 1e6 * 100, inT: 0, heard: now(), over: false });
+    this.me = seats.findIndex(s => s.pid === me.id); this.my = { x: 0, y: 0, tp: -1, dash: null, ang: 0 }; if (this.host) { this.sim = new Sim(seats); this.view.auto = false; }
     this.connect();
   }
   connect() { if (this.solo) return; for (const l of this.links.values()) l.end(); this.links.clear(); if (this.host) for (const s of this.seats) if (s.human && s.pid !== me.id) this.link(s.pid); if (!this.host) this.link(this.hostId); }
@@ -27,37 +27,53 @@ class Game {
   got(m, f) {
     if (m.g !== this.id) return;
     if (m.t === 's' && !this.host && f === this.hostId && m.ep === this.ep) { this.heard = now(); this.view.apply(m.s, now()); }
-    if (m.t === 'i' && this.host) { const i = this.seats.findIndex(s => s.pid === f), h = this.sim.heroes[i]; if (h && m.n > (h.inN || 0)) { h.inN = m.n; this.input(h, m.i, m.c); } }
+    if (m.t === 'i' && this.host) { const i = this.seats.findIndex(s => s.pid === f), h = this.sim.heroes[i]; if (h && m.n > (h.inN || 0)) { h.inN = m.n; this.input(h, m.i, m.c); h.loc = 0; } }
   }
   input(h, a, casts) {
-    if (!Array.isArray(a) || a.some(v => typeof v !== 'number' || !isFinite(v))) return; h.seen = this.sim.t; const [x, y, tp, mx, my, fire, ax, ay] = a; h.inp = { x: x / 50, y: y / 50, tp, mx, my, fire, ax, ay };
-    if (Array.isArray(casts)) for (const c of casts.slice(0, 8)) if (Array.isArray(c) && !h.casts.has(c[0])) { h.casts.add(c[0]); if (h.casts.size > 60) h.casts = new Set([...h.casts].slice(-30)); if (c[1] === 1 || c[1] === 2) { if (this.sim.playing) this.sim.cast(h, c[1], +c[2] || 0, +c[3] || 0); } else if (c[1] === 3) this.sim.buy(h, c[2] | 0); else if (c[1] === 4) this.sim.become(h, c[2] | 0); else if (c[1] === 5) this.sim.roll(h, +c[2] || 0, +c[3] || 0); }
+    if (!Array.isArray(a) || a.some(v => typeof v !== 'number' || !isFinite(v))) return; h.seen = this.sim.t; h.at = this.sim.t + this.acc + Math.min(.1, now() - (this.tickT || now())); const [x, y, tp, mx, my, fire, ax, ay] = a; h.inp = { x: x / 50, y: y / 50, tp, mx, my, fire, ax, ay };
+    if (Array.isArray(casts)) for (const c of casts.slice(0, 8)) if (Array.isArray(c) && !h.casts.has(c[0])) { h.casts.add(c[0]); if (h.casts.size > 60) h.casts = new Set([...h.casts].slice(-30)); if (c[1] === 1 || c[1] === 2) this.soon(h, () => this.sim.playing && this.sim.cast(h, c[1], +c[2] || 0, +c[3] || 0)); else if (c[1] === 3) this.sim.buy(h, c[2] | 0); else if (c[1] === 4) this.sim.become(h, c[2] | 0); else if (c[1] === 5) this.soon(h, () => this.sim.roll(h, +c[2] || 0, +c[3] || 0)); }
   }
-  order(...a) { const c = [this.castId++, ...a]; this.casts.push({ c, t: now() }); if (this.host) this.input(this.sim.heroes[this.me], this.packIn(), [c]); }
-  packIn() { const m = this.my, i = pad; return [Math.round(m.x * 50), Math.round(m.y * 50), m.tp, +i.mx.toFixed(2), +i.my.toFixed(2), i.fire ? 1 : 0, +i.ax.toFixed(2), +i.ay.toFixed(2)]; }
+  // Un ordre arrivé un instant trop tôt (fin de roulade, recharge presque finie) est retenté au lieu d'être perdu.
+  soon(h, f) { if (!f()) h.pend = { f, t: this.sim.t + .3 }; }
+  order(...a) { const c = [this.castId++, ...a]; this.casts.push({ c, t: now() }); this.inT = 0; if (this.host) this.input(this.sim.heroes[this.me], this.packIn(), [c]); }
+  packIn() { const m = this.my, i = pad; return [Math.round(m.x * 50), Math.round(m.y * 50), m.tp, +i.mx.toFixed(2), +i.my.toFixed(2), firing() ? 1 : 0, +i.ax.toFixed(2), +i.ay.toFixed(2)]; }
   tick(dt) {
-    const t = now();
+    const t = now(); this.tickT = t;
     if (this.host) {
       const S = this.sim, h = S.heroes[this.me]; this.acc = Math.min(this.acc + dt, .2);
-      while (this.acc >= 1 / 30) { this.acc -= 1 / 30; if (this.my.tp >= 0) this.input(h, this.packIn(), null); S.tick(1 / 30); const e = S.evs; S.evs = []; if (!this.solo) this.evs.push(...e); this.view.apply(S.snap(true, e, false), t); }
-      if (!this.solo && t - this.sendT > (this.slowNet ? .1 : .066)) {
-        this.sendT = t; const full = t - this.fullT > 1; if (full) this.fullT = t; const now2 = this.evs; this.evs = []; const m = { t: 's', g: this.id, ep: this.ep, s: S.snap(full, [...this.prev, ...now2]) }; this.prev = now2; const text = JSON.stringify(m); let relay = false;
-        for (const s of this.seats) if (s.human && s.pid !== me.id && peers.has(s.pid)) { if (!this.links.get(s.pid)?.send(text)) relay = true; } this.slowNet = relay; if (relay) room?.send(m);
-      }
+      while (this.acc >= 1 / 30) { this.acc -= 1 / 30; if (this.my.tp >= 0) { this.input(h, this.packIn(), null); h.loc = 1; } S.tick(1 / 30); const e = S.evs; S.evs = []; if (!this.solo) for (const x of e) this.log.push([t, x]); this.view.apply(S.snap(true, e), t); }
+      this.view.off = S.t + this.acc - t; this.view.delay = 1 / 30; // chez l'hôte, l'affichage suit exactement le calcul
+      if (!this.solo) this.broadcast(t);
     } else {
       this.casts = this.casts.filter(c => t - c.t < .8); const L = this.links.get(this.hostId), direct = L?.open;
       if (t - this.inT > (direct ? .05 : .085)) { this.inT = t; const m = { t: 'i', g: this.id, n: this.inN = Math.max((this.inN || 0) + 1, Date.now() % 1e9), i: this.packIn(), c: this.casts.map(c => c.c) }; if (!L?.send(JSON.stringify(m))) room?.send(m); }
-      if (t - this.heard > 4.5 && this.view.t > 0) this.takeOver(t);
+      const H = peers.get(this.hostId), quiet = t - this.heard; if (this.view.t > 0 && (quiet > 12 || (quiet > 3.5 && !(H && t - H.seen < 2.5)))) this.takeOver(t); // l'hôte est encore là : c'est seulement ma connexion qui hoquette
     }
-    this.view.update(t); this.move(dt);
+    this.view.update(t); this.move(dt); if (!this.host) this.strike(dt);
   }
+  // Envoi de l'état : 20 fois par seconde en direct, 10 par les relais. Un joueur en relais ne ralentit donc plus les autres.
+  broadcast(t) {
+    const S = this.sim; while (this.log.length && t - this.log[0][0] > .4) this.log.shift(); const to = [[], []]; for (const s of this.seats) if (s.human && s.pid !== me.id && peers.has(s.pid)) { const l = this.links.get(s.pid); l?.check(); to[l?.open ? 0 : 1].push(l); }
+    this.ch.forEach((c, i) => {
+      if (!to[i].length) return void (c.fullT = 0); if (t - (c.t || 0) < c.per) return; c.t = t - (c.t || 0) < c.per * 2 ? c.t + c.per : t; const full = t - (c.fullT || 0) > 1; if (full) c.fullT = t;
+      const m = { t: 's', g: this.id, ep: this.ep, s: S.snap(full, this.log.filter(e => t - e[0] < c.keep).map(e => e[1]), c.sent ||= new Map()) }; if (i) room?.send(m); const text = JSON.stringify(m); for (const l of to[i]) l?.send(text);
+    });
+  }
+  // Mon attaque part à l'écran dès l'appui ; l'hôte décide ensuite des dégâts.
+  strike(dt) {
+    const m = this.my, h = this.view.heroes[this.me]; if (!h) return; m.cdA = Math.max(0, (m.cdA || 0) - dt); const st = this.view.step; if (!firing() || m.stop || m.dash || m.cdA > 0 || h.fl & 2048 || !(st === P.FARM || st === P.FIGHT || st === P.ASSAULT)) return;
+    const c = CLS[h.cls], s = c.atk, a = pad.ax || pad.ay ? Math.atan2(pad.ay, pad.ax) : this.auto(s.range).a; m.cdA = Math.ceil(s.cd * (h.fl & 4096 ? .75 : 1) * 30) / 30 + .01; this.pose(h, a); h.r0 = c.r;
+    if (s.k === 'melee') { R.mineHit(h, s, a, h.fl & 16); snd(220, .1, 'triangle', .1, 90); } else { R.mineShot(h, s, a); snd(520 + s.look * 30, .09, 'square', .022, 260, 'shot'); }
+  }
+  pose(h, a) { const m = this.my; m.shotN = (m.shotN || 0) + 1; h.anL = m.shotN % 100; m.fireA = a; m.fire = now() + .35; h.ang = a; }
   // L'hôte ne répond plus : le joueur suivant reprend la partie avec le dernier état reçu.
   takeOver(t) {
     const alive = [me, ...peers.values()].filter(p => p.id !== this.hostId && this.seats.some(s => s.pid === p.id) && (p === me || t - p.seen < 3.2)).sort((a, b) => a.j - b.j);
     if (alive[0] !== me || !room?.connected) return; const old = this.seats.find(s => s.pid === this.hostId); if (old) old.away = true;
-    this.host = true; this.ep++; this.hostId = me.id; this.sim = Sim.restore(this.seats, this.view); const off = this.view; off.delay = .05; this.connect(); say(); toast('Tu héberges maintenant la partie');
+    this.host = true; this.ep++; this.hostId = me.id; this.sim = Sim.restore(this.seats, this.view); this.view.auto = false; for (const h of this.view.heroes) h.anL = undefined; this.log = []; this.connect(); say(); toast('Tu héberges maintenant la partie');
   }
-  adopt(m, f) { if (m.ep <= this.ep && !(m.ep === this.ep && f === this.hostId)) return; const ch = f !== this.hostId || m.ep !== this.ep; this.ep = m.ep; this.hostId = f; this.seats = m.s; this.me = m.s.findIndex(s => s.pid === me.id); this.heard = now(); if (ch) { this.host = false; this.sim = null; const v = new View(); v.delay = .13; v.lastEv = this.view.lastEv; this.view = v; this.my.tp = -1; this.connect(); } }
+  adopt(m, f) { if (m.ep < this.ep || (m.ep === this.ep && f > this.hostId)) return; // deux hôtes à la fois : le même gagne sur tous les téléphones
+    const ch = f !== this.hostId || m.ep !== this.ep; this.ep = m.ep; this.hostId = f; this.seats = m.s; this.me = m.s.findIndex(s => s.pid === me.id); if (ch) { this.heard = now(); this.host = false; this.sim = null; const v = new View(); v.lastEv = this.view.lastEv; this.view = v; this.my.tp = -1; this.connect(); } }
   // ---------- mon héros, déplacé tout de suite sur mon téléphone ----------
   move(dt) {
     const h = this.view.heroes[this.me], m = this.my; if (!h) return; const c = CLS[h.cls], st = this.view.step;
@@ -66,16 +82,21 @@ class Game {
     if (m.dash) { const d = m.dash; d.t -= dt; for (let i = 0; i < 3; i++) { m.x += Math.cos(d.a) * d.v * dt / 3; m.y += Math.sin(d.a) * d.v * dt / 3; if (!d.jump) collide(m, .5); } if (d.jump) h.air = Math.sin(Math.max(0, 1 - d.t / d.T) * Math.PI) * 2.6; if (d.t <= 0) { m.dash = null; for (let i = 0; i < 6 && (i === 0 || solid(cellAt(m.x, m.y))); i++) collide(m, .55); } }
     else if (can && (pad.mx || pad.my)) { const v = c.spd * (h.fl & 2 ? .6 : 1) * (h.fl & 4096 ? 1.25 : 1) * dt; m.x += pad.mx * v; m.y += pad.my * v; collide(m, .5); m.ang = Math.atan2(pad.my, pad.mx); }
     if (st === P.PREP || st === P.COUNT) { const b = this.seats[this.me].team ? HEART_X - 5 : 5 - HEART_X; m.x = Math.max(b - 7, Math.min(b + 7, m.x)); m.y = Math.max(-7, Math.min(7, m.y)); }
-    h.moving = can && !!(pad.mx || pad.my || m.dash); h.x = m.x; h.y = m.y; if (h.pan !== h.an) { h.pan = h.an; m.fire = now() + .35; } if (!(m.fire > now())) h.ang = m.ang;
+    h.moving = can && !!(pad.mx || pad.my || m.dash); h.x = m.x; h.y = m.y; if (!this.host) { if (m.fire > now()) h.ang = m.fireA; else h.ang = m.ang; } else { if (h.pan !== h.an) { h.pan = h.an; m.fire = now() + .35; } if (!(m.fire > now())) h.ang = m.ang; }
+    // Le temps que l'hôte confirme, un sort lancé reste affiché comme utilisé.
+    if (m.lock?.[1] > now()) h.cdS = Math.max(h.cdS, c.s.cd - .8); if (m.lock?.[2] > now()) h.sup = Math.min(h.sup, 20);
+    const w = m.want; if (w) { m.want = null; if (now() < w.t) w.f(w.t); }
   }
-  cast(slot, ax, ay) {
-    const h = this.view.heroes[this.me], s = slot === 1 ? CLS[h.cls].s : CLS[h.cls].u; if (!h || this.my.stop || this.my.dash || (slot === 1 ? h.cdS > 0 : h.sup < 100) || !(this.view.step === P.FARM || this.view.step === P.FIGHT || this.view.step === P.ASSAULT)) return snd(140, .1, 'sine', .06);
+  cast(slot, ax, ay, until = now() + .3) {
+    const h = this.view.heroes[this.me]; if (!h) return; const s = slot === 1 ? CLS[h.cls].s : CLS[h.cls].u, lk = this.my.lock ||= {};
+    if (now() < until && !this.my.stop && !(lk[slot] > now()) && (slot === 1 ? h.cdS < .3 : h.sup >= 100) && (this.my.dash || (slot === 1 && h.cdS > 0))) return void (this.my.want = { t: until, f: t => this.cast(slot, ax, ay, t) }); // appui un peu en avance : gardé
+    if (this.my.stop || lk[slot] > now() || this.my.dash || (slot === 1 ? h.cdS > 0 : h.sup < 100) || !(this.view.step === P.FARM || this.view.step === P.FIGHT || this.view.step === P.ASSAULT)) return snd(140, .1, 'sine', .06);
     if (!ax && !ay) { const r = (s.range || s.dist || 8), a = this.auto(r); ax = Math.cos(a.a) * a.d / r; ay = Math.sin(a.a) * a.d / r; }
     const a = Math.atan2(ay, ax), m = this.my; m.ang = a; if (s.k === 'dash') m.dash = { a, v: 22, t: s.dist / 22 }; if (s.k === 'jump') { const d = Math.min(1, Math.hypot(ax, ay)) * s.range; m.dash = { a, v: d / .5, t: .5, T: .5, jump: 1 }; }
-    if (slot === 1) h.cdS = s.cd; else h.sup = 0; this.order(slot, +ax.toFixed(3), +ay.toFixed(3)); snd(slot === 1 ? 420 : 260, .3, 'sawtooth', .06, slot === 1 ? 900 : 1200);
+    if (slot === 1) h.cdS = s.cd; else h.sup = 0; lk[slot] = now() + .8; if (!this.host) { this.pose(h, a); if (s.k === 'shot') { h.r0 = CLS[h.cls].r; R.mineShot(h, s, a); } } this.order(slot, +ax.toFixed(3), +ay.toFixed(3)); snd(slot === 1 ? 420 : 260, .3, 'sawtooth', .06, slot === 1 ? 900 : 1200);
   }
-  roll() {
-    const h = this.view.heroes[this.me], m = this.my, st = this.view.step; if (!h || m.stop || m.dash || m.cdR > 0 || st === P.INTRO || st === P.RESULT || st === P.END) return;
+  roll(until = now() + .3) {
+    const h = this.view.heroes[this.me], m = this.my, st = this.view.step; if (h && !m.stop && now() < until && (m.dash || m.cdR > 0) && m.cdR < .3) return void (m.want = { t: until, f: t => this.roll(t) }); if (!h || m.stop || m.dash || m.cdR > 0 || st === P.INTRO || st === P.RESULT || st === P.END) return;
     const a = pad.mx || pad.my ? Math.atan2(pad.my, pad.mx) : m.ang; m.ang = a; m.fire = 0; m.cdR = ROLL.cd; m.dash = { a, v: ROLL.v, t: ROLL.t }; R.roll(h); this.order(5, +Math.cos(a).toFixed(3), +Math.sin(a).toFixed(3)); snd(300, .18, 'triangle', .07, 620);
   }
   auto(r) { const m = this.my, t = this.seats[this.me].team; let b = null, bd = r + 1; const V = this.view, chk = (u, rr, hero) => { const d = Math.hypot(u.x - m.x, u.y - m.y) - rr - (hero ? 1 : 0); if (d < bd && clearShot(m.x, m.y, u.x, u.y)) { bd = d; b = u; } }; V.heroes.forEach((h, i) => { if (this.seats[i].team !== t && h.vis) chk(h, .6, 1); }); for (const u of V.units.values()) if (u.team !== t && u.hp > 0 && !(V.step === P.FIGHT && u.own < 0)) chk(u, K[u.key].r); return b ? { a: Math.atan2(b.y - m.y, b.x - m.x), d: Math.min(r, Math.hypot(b.x - m.x, b.y - m.y)) } : { a: m.ang, d: r * .7 }; }
@@ -83,7 +104,9 @@ class Game {
 }
 
 // ---------- commandes ----------
-const pad = { mx: 0, my: 0, fire: false, ax: 0, ay: 0, aim: null }, keys = new Set();
+const pad = { mx: 0, my: 0, fire: false, tap: 0, ax: 0, ay: 0, aim: null }, keys = new Set();
+// Un tap très court compte quand même : l'attaque reste demandée jusqu'à ce qu'elle parte.
+const firing = () => pad.fire || now() < pad.tap, buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
 function stick() {
   const z = $('stickZone'), s = $('stick'), k = s.firstElementChild; let id = null, ox, oy, r; const home = () => { s.style.left = s.style.top = ''; s.style.bottom = ''; k.style.transform = ''; };
   z.onpointerdown = e => { if (id !== null) return; id = e.pointerId; z.setPointerCapture(id); r = s.offsetWidth / 2; ox = Math.max(r * .9, e.clientX); oy = Math.min(innerHeight - r * .7, e.clientY); s.style.left = ox - r + 'px'; s.style.top = oy - r + 'px'; s.style.bottom = 'auto'; };
@@ -91,13 +114,13 @@ function stick() {
   const up = e => { if (e.pointerId !== id) return; id = null; pad.mx = pad.my = 0; home(); }; z.onpointerup = z.onpointercancel = z.onlostpointercapture = up;
 }
 function aimBtn(el, slot) {
-  let id = null, sx, sy; const R0 = () => innerHeight * .2;
-  el.onpointerdown = e => { if (id !== null) return; id = e.pointerId; el.setPointerCapture(id); sx = e.clientX; sy = e.clientY; if (slot) pad.aim = { slot, x: 0, y: 0 }; else { pad.fire = true; pad.ax = pad.ay = 0; } e.preventDefault(); };
+  let id = null, sx, sy, t0 = 0; const R0 = () => innerHeight * .2;
+  el.onpointerdown = e => { if (id !== null) return; id = e.pointerId; el.setPointerCapture(id); sx = e.clientX; sy = e.clientY; if (slot) pad.aim = { slot, x: 0, y: 0 }; else { pad.fire = true; pad.tap = 0; t0 = now(); pad.ax = pad.ay = 0; if (G) G.inT = 0; } e.preventDefault(); };
   el.onpointermove = e => { if (e.pointerId !== id) return; let x = (e.clientX - sx) / R0(), y = (e.clientY - sy) / R0(); const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } if (d < .22) x = y = 0; if (slot) { if (pad.aim) { pad.aim.x = x; pad.aim.y = y; pad.aim.moved ||= d > .3; } } else { pad.ax = x; pad.ay = y; } };
-  el.onpointerup = e => { if (e.pointerId !== id) return; id = null; if (slot) { const a = pad.aim; pad.aim = null; if (a && !(a.moved && !a.x && !a.y)) G?.cast(slot, a.x, a.y); } else pad.fire = false; };
+  el.onpointerup = e => { if (e.pointerId !== id) return; id = null; if (slot) { const a = pad.aim; pad.aim = null; if (a && !(a.moved && !a.x && !a.y)) G?.cast(slot, a.x, a.y); } else { pad.fire = false; if (now() - t0 < .2) { const cd = G?.host ? G.sim.heroes[G.me].cdA : G?.my.cdA || 0; pad.tap = t0 + .24 + (cd < .4 ? cd : 0); } } };
   el.onpointercancel = () => { id = null; if (slot) pad.aim = null; else pad.fire = false; };
 }
-stick(); aimBtn($('bA'), 0); aimBtn($('bS'), 1); aimBtn($('bU'), 2); $('bR').querySelector('svg').innerHTML = ICON.roll; $('bR').onpointerdown = e => { G?.roll(); e.preventDefault(); };
+stick(); aimBtn($('bA'), 0); aimBtn($('bS'), 1); aimBtn($('bU'), 2); $('bR').querySelector('svg').innerHTML = ICON.roll; $('bR').onpointerdown = e => { G?.roll(); buzz(8); e.preventDefault(); };
 const keyMove = () => { const k = c => keys.has(c); let x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0), y = (k('KeyS') || k('ArrowDown') ? 1 : 0) - (k('KeyW') || k('ArrowUp') ? 1 : 0); const d = Math.hypot(x, y) || 1; pad.mx = x / d; pad.my = y / d; };
 addEventListener('keydown', e => { if (!G || e.repeat || e.target.tagName === 'INPUT') return; keys.add(e.code); keyMove(); if (e.code === 'Space') { pad.fire = true; pad.ax = pad.ay = 0; e.preventDefault(); } if (e.code === 'KeyE') G.cast(1, 0, 0); if (e.code === 'KeyR') G.cast(2, 0, 0); if (e.code.startsWith('Shift')) G.roll(); if (e.code === 'KeyF' && !$('act').hidden) $('act').click(); });
 addEventListener('keyup', e => { if (!keys.delete(e.code)) return; keyMove(); if (e.code === 'Space') pad.fire = false; }); addEventListener('blur', () => { keys.clear(); pad.mx = pad.my = 0; pad.fire = false; });
@@ -110,9 +133,9 @@ const mmss = t => { t = Math.max(0, Math.ceil(t)); return (t / 60 | 0) + ':' + S
 async function wide() { try { if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {} try { wake = await navigator.wakeLock?.request('screen'); } catch {} } let wake;
 document.addEventListener('visibilitychange', async () => { R.pace.calm(); if (!document.hidden && G && !G.over) try { wake = await navigator.wakeLock?.request('screen'); } catch {} });
 
-function begin(seats, o) { G?.end(); R.clear(); $('banner').classList.remove('on'); $('shop').hidden = $('info').hidden = true; G = new Game(seats, o); hud = {}; show('play'); R.pace.calm(4); R.resize(); }
+function begin(seats, o) { G?.end(); R.clear(); pad.aim = null; pad.tap = 0; $('banner').classList.remove('on'); $('shop').hidden = $('info').hidden = true; G = new Game(seats, o); hud = {}; show('play'); R.pace.calm(4); R.resize(); }
 const TXT = {
-  farm: s => banner(STAGES[s].farm, `Étape ${s + 1} sur 4 : chasse, puis achète une classe au château`, 4), prep: s => banner('Préparation', 'Dépense ton or au château', 3), battle: s => banner(STAGES[s].battle, 'Combat 2 contre 2, sans retour en jeu', 3.2), fight: () => banner('Combattez !', '', 1.2),
+  farm: s => banner(STAGES[s].farm, `Étape ${s + 1} sur 4 : chasse, puis achète une classe au château`, 4), prep: () => { banner('Préparation', 'Dépense ton or au château', 1.5); const h = G.view.heroes[G.me]; if (h?.purse >= 500 && $('info').hidden) { $('shop').hidden = false; hud.shop = null; } }, battle: s => { $('info').hidden = $('shop').hidden = true; banner(STAGES[s].battle, 'Combat 2 contre 2, sans retour en jeu', 3.2); }, fight: () => banner('Combattez !', '', 1.2),
   won: w => { const m = G.seats[G.me].team; banner(w < 0 ? 'Égalité' : w === m ? 'Bataille gagnée !' : 'Bataille perdue', w < 0 ? '' : w === m ? 'Votre cheval de bois part à l\'attaque' : 'Un cheval de bois arrive : défendez votre Cœur', 3.6); tune(w === m ? [523, 659, 784, 1046] : [392, 330, 262]); },
   horse: t => { if (G.view.step !== P.RESULT) toast(t === G.seats[G.me].team ? 'Votre cheval de bois avance sur la route' : 'Un cheval de bois ennemi arrive !'); }, assault: () => banner('Assaut final', 'Le Cœur le plus abîmé perd', 3.5), end: () => {},
   boss: () => { banner(K.boss.n + ' est là !', 'Au centre de la carte : l\'équipe qui le tue gagne +25 % de dégâts pendant 2 min', 4.5); tune([196, 185, 175, 165], .16); },
@@ -121,7 +144,7 @@ const TXT = {
 let hud = {}; const set = (k, v, f) => { if (hud[k] !== v) { hud[k] = v; f(v); } };
 function events() {
   const V = G.view; for (const e of V.events.splice(0)) {
-    R.event(e, V, G.me); const [, k, a, b] = e;
+    const [, k, a, b] = e; if (R.event(e, V, G.me)) continue; if (k === 'k' && a === G.me) buzz([60, 40, 90]); else if (k === 'd' && a === G.me && b > V.heroes[a]?.mhp * .1) buzz(25);
     if (k === 'm') { TXT[a]?.(b); if (a === 'farm' || a === 'battle') tune([392, 523]); } else if (k === 'v' && a === G.me) snd(220, .1, 'triangle', .1, 90); else if (k === 's') { if (Math.hypot(e[3] - R.look.x, e[4] - R.look.z) < 11) snd(520 + e[8] * 30, .09, 'square', .022, 260, 'shot'); } else if (k === 'd' && a === G.me) snd(150, .12, 'sawtooth', .07, 70); else if (k === 'd' && e[4] === G.me) snd(300, .05, 'square', .025, 180, 'hit'); else if (k === 'g' && e[5] === G.me) snd(880, .1, 'square', .03, 1320); else if (k === 'u' && a === G.me) tune([659, 880], .08); else if (k === 'c' && a === G.me) { tune([523, 659, 784], .08); banner(CLS[b].n + ' !', CLS[b].role, 2.4); $('info').hidden = $('shop').hidden = true; } else if (k === 'c' && G.seats[a].team === G.seats[G.me].team) { toast(`${G.seats[a].name} devient ${CLS[b].n}` + (e[4] ? ` : ${CLS[b].cost} or` : '')); } else if (k === 'b' && G.seats[a].team === G.seats[G.me].team) { tune([600, 900], .07); toast(`${a === G.me ? '' : G.seats[a].name + ' : '}${SHOP[b].n} niveau ${e[4]} pour l'équipe`); hud.shop = null; }
   }
 }
@@ -139,7 +162,7 @@ function paint() {
   const home = st === P.PREP || (st !== P.END && (st < P.INTRO || st > P.RESULT) && !h.dead && Math.abs(h.x - (s.team ? HEART_X : -HEART_X)) < 10 && Math.abs(h.y) < 8), open = !$('shop').hidden; if (open && !home) $('shop').hidden = true;
   atCastle = home; set('act', home && !open, v => { const a = $('act'); a.hidden = !v; a.innerHTML = 'Boutique<small>Classes et améliorations</small>'; a.onclick = () => { $('shop').hidden = false; hud.shop = null; }; });
   if (!$('info').hidden) set('sheet', [sheetI, h.purse, T[1], T[5] > 0, h.cls, h.has, h.lvl, home].join(), () => sheet(sheetI));
-  if (!$('shop').hidden) set('shop', T.join() + h.purse + st, () => { const S = $('shop'); S.innerHTML = `<h2><span><i class="coin"></i> ${h.purse} or pour toi</span><button class="x">Fermer</button></h2><button class="it cl"><img src="${pics[s.team][h.cls]}" alt=""><div>Changer de classe<small>12 classes à acheter, du rang C au rang S</small></div><b>Voir</b></button>` + SHOP.map((it, i) => { const l = T[1 + i], p = it.cost[l], no = !p || h.purse < p || (i === 3 && st !== P.FARM && st !== P.ASSAULT); return `<button class="it" data-i="${i}" ${no ? 'disabled' : ''}><svg viewBox="0 0 24 24">${ICON[it.ic]}</svg><div>${it.n}${l ? ' ' + l : ''}<small>${i === 3 && st === P.PREP ? 'Pendant le farm seulement' : it.d}</small></div><b>${p ? p + ' or' : 'Max'}</b></button>`; }).join(''); S.querySelector('.x').onclick = () => { S.hidden = true; }; S.querySelector('.cl').onclick = () => { S.hidden = true; sheet(h.cls); }; for (const b of S.querySelectorAll('.it:not(.cl)')) b.onclick = () => G.order(3, +b.dataset.i); });
+  if (!$('shop').hidden) set('shop', T.slice(0, 5).join() + '|' + h.purse + '|' + st + '|' + h.cls, () => { const up = CLS.map((c, i) => i).filter(i => CLS[i].rk > rankOf(h.cls) && !(h.has >> i & 1) && CLS[i].cost <= h.purse).sort((a, b) => CLS[b].cost - CLS[a].cost)[0]; const S = $('shop'); S.innerHTML = `<h2><span><i class="coin"></i> ${h.purse} or pour toi</span><button class="x">Fermer</button></h2><div class="two">${up === undefined ? '' : `<button class="it up"><img src="${pics[s.team][up]}" alt=""><div>Devenir ${CLS[up].n}<small>Rang ${RANKS[CLS[up].rk]} · ${CLS[up].cost} or</small></div></button>`}<button class="it cl"><img src="${pics[s.team][h.cls]}" alt=""><div>${up === undefined ? 'Changer de classe' : 'Autres classes'}<small>${CLS.length - 1} classes, du rang C au rang S</small></div></button></div><div class="two">` + SHOP.map((it, i) => { const l = T[1 + i], p = it.cost[l], no = !p || h.purse < p || (i === 3 && st !== P.FARM && st !== P.ASSAULT); return `<button class="it" data-i="${i}" ${no ? 'disabled' : ''}><svg viewBox="0 0 24 24">${ICON[it.ic]}</svg><div>${it.n}${l ? ' ' + l : ''}<small>${i === 3 && st === P.PREP ? 'Pendant le farm seulement' : it.d}</small></div><b>${p ? p + ' or' : 'Max'}</b></button>`; }).join('') + '</div>'; S.querySelector('.x').onclick = () => { S.hidden = true; }; const ub = S.querySelector('.up'); if (ub) ub.onclick = () => { ub.disabled = true; G.order(4, up); }; S.querySelector('.cl').onclick = () => { S.hidden = true; sheet(h.cls); }; for (const b of S.querySelectorAll('.it[data-i]')) b.onclick = () => G.order(3, +b.dataset.i); });
   const L = G.links.get(G.hostId); set('net', G.solo ? '' : G.host ? 'Hôte' : now() - G.heard > 1.5 ? 'Connexion…' : L?.open ? 'Direct' : 'Relais', v => netT = v);
   set('fps', netT + (netT && ' · ') + Math.round(1000 / R.pace.ft / 5) * 5 + ' i/s · ×' + R.pace.pr.toFixed(1), v => $('net').textContent = v);
 }
@@ -149,7 +172,7 @@ let netT = '', mapBg; function minimap() {
   for (const u of V.units.values()) { const k = K[u.key]; if (u.key === 'boss') dot(u, 7, '#ff2f3f', '#fff'); else if (u.team === 2) { if (k.rk && !k.extra) dot(u, 1.6 + k.rk, RANK_COL[k.rk]); } else if (u.key === 'coeur') dot(u, 6, TEAM[u.team]); else if (k.army) dot(u, u.key === 'cheval' ? 6 : 2, TEAM[u.team]); } V.heroes.forEach((h, i) => { const mine = G.seats[i].team === G.seats[G.me].team; if (!h.dead && (mine || h.vis)) dot(h, 4.5, TEAM[G.seats[i].team], i === G.me ? '#fff' : undefined); });
 }
 function finish() {
-  G.over = true; pad.fire = false; const V = G.view, w = V.p[3], m = G.seats[G.me].team; tune(w === m ? [523, 659, 784, 1046, 1318] : [440, 392, 330, 262]);
+  G.over = true; G.overT = now(); pad.fire = false; $('info').hidden = $('shop').hidden = true; const V = G.view, w = V.p[3], m = G.seats[G.me].team; tune(w === m ? [523, 659, 784, 1046, 1318] : [440, 392, 330, 262]);
   $('endTitle').textContent = w < 0 ? 'Égalité' : w === m ? 'Victoire !' : 'Défaite'; const f = [0, 1].map(t => { const H = V.units.get(4 + t); return H ? Math.ceil(H.hp / H.mhp * 100) : 0; }); $('endWhy').textContent = `Cœur des Bleus : ${f[0]} %. Cœur des Rouges : ${f[1]} %.`;
   const best = (k, min = 1) => { let b = -1, v = min - 1; V.heroes.forEach((h, i) => { if (h[k] > v) { v = h[k]; b = i; } }); return b; }, ti = ['', '', '', '']; [[best('gold'), 'Roi du Butin'], [best('dmgOut'), 'Démolisseur'], [best('k'), 'Terreur de l\'arène']].forEach(([i, t]) => { if (i >= 0) ti[i] ||= t; });
   const T = $('endTable'); T.innerHTML = '<div class="hd"><span></span><span>Joueur</span><span>Niveau</span><span>K.-O.</span><span>Dégâts</span><span>Or</span></div>'; [...V.heroes].sort((a, b) => G.seats[a.id].team - G.seats[b.id].team || b.dmgOut - a.dmgOut).forEach(h => { const d = document.createElement('div'); if (G.seats[h.id].team) d.className = 'r'; d.innerHTML = `<img src="${pics[G.seats[h.id].team][h.cls]}" alt=""><span></span><span>${h.lvl}</span><span>${h.k}/${h.d}</span><span>${Math.round(h.dmgOut / 1000)}k</span><span>${h.gold}</span>`; const n = d.children[1]; n.textContent = G.seats[h.id].name; if (ti[h.id]) { const s = document.createElement('small'); s.textContent = ti[h.id]; n.append(s); } T.append(d); });
@@ -165,7 +188,7 @@ function seating() { // Même calcul sur chaque téléphone : chacun va dans l'�
 function seatsNow() { const t = seating(), b = BOTS.slice().sort(() => Math.random() - .5), out = []; for (const k of [0, 1]) for (let i = 0; i < 2; i++) { const p = t[k][i]; out.push(p ? { pid: p.id, name: p.name, team: k, human: 1 } : { pid: 'bot' + out.length, name: b.pop(), team: k, human: 0 }); } return out; }
 let joinT, beatT = 0;
 function enter(c, host) {
-  leave(); code = c; peers = new Map(); me.want = null; me.j = host ? 0 : null; const arrive = now();
+  leave(); code = c; peers = new Map(); me.want = null; me.j = host ? 0 : null; sess.set('rddRoom', c); const arrive = now();
   room = new Room(c, me.id, receive, ok => { if (ok) { room.send({ t: 'q' }); if (me.j !== null) say(); else if (!joinT) joinT = setTimeout(settle, 1500); } paintLobby(); });
   const settle = () => { joinT = null; if (!room || me.j !== null) return; if (!room.connected) return void (joinT = setTimeout(settle, 800)); if (!peers.size && now() - arrive < 6) { room.send({ t: 'q' }); return void (joinT = setTimeout(settle, 1000)); } me.j = Math.max(-1, ...[...peers.values()].map(p => p.j)) + 1; say(); paintLobby(); };
   try { history.replaceState(null, '', '#' + c); } catch {} $('codeBig').textContent = c; const q = qrcode(0, 'M'); q.addData(link()); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); show('lobby'); paintLobby();
@@ -175,7 +198,8 @@ function leave() { clearTimeout(joinT); joinT = null; if (room) { room.send({ t:
 function say() { if (!room || me.j === null) return; beatT = now(); const m = { t: 'p', n: me.name, j: me.j, w: me.want }; if (G && G.host && !G.over) m.go = { g: G.id, ep: G.ep, s: G.seats }; room.send(m); }
 const okSeats = s => Array.isArray(s) && s.length === 4 && s.every(q => q && typeof q.pid === 'string' && (q.team === 0 || q.team === 1)) ? s.map(q => ({ pid: q.pid.slice(0, 20), name: clean(q.name), team: q.team, human: q.human ? 1 : 0 })) : null;
 function receive(m) {
-  const id = m.f; if (m.t === 'q') return say(); if (m.t === 'bye') { peers.delete(id); if (G?.hostId === id && !G.host) G.heard = Math.min(G.heard, now() - 5); return paintLobby(); } const p = peers.get(id); if (p) p.seen = now();
+  const id = m.f; if (m.t === 'q') return say(); if (m.t === 'bye' || m.t === 'away') { if (m.t === 'bye') peers.delete(id); else if (peers.has(id)) peers.get(id).seen = now() - 4; if (G?.host) { const h = G.sim.heroes[G.seats.findIndex(s => s.pid === id)]; if (h) h.seen = -9; } // un bot prend le relais tout de suite
+    if (G?.hostId === id && !G.host) G.heard = Math.min(G.heard, now() - 5); return paintLobby(); } const p = peers.get(id); if (p) p.seen = now();
   if (m.t === 'p') {
     if (!p && peers.size > 10) return; peers.set(id, { id, name: clean(m.n), j: Math.max(0, +m.j || 0), want: m.w, seen: now() }); if (!p) { say(); if (screenNow === 'lobby') snd(520, .12, 'triangle', .1, 780); if (G?.host && !G.over) newcomer(id); }
     if (m.go) onGo(m.go, id); return paintLobby();
@@ -183,7 +207,7 @@ function receive(m) {
   if (m.t === 'go') return onGo(m, id); if (m.t === 'rtc') { if (m.to === me.id && G && m.g === G.id) { if (G.host && !G.links.has(id)) return; G.links.get(id)?.got(m); } return; } if (G) G.got(m, id);
 }
 function onGo(m, f) {
-  const s = okSeats(m.s); if (!s || typeof m.g !== 'string') return; if (G && G.id === m.g) { const c = JSON.stringify(s) !== JSON.stringify(G.seats) && f === G.hostId; if (c) { G.seats = s; G.me = s.findIndex(q => q.pid === me.id); } return G.adopt({ ep: +m.ep || 1, s }, f); }
+  const s = okSeats(m.s); if (!s || typeof m.g !== 'string') return; if (G && G.id === m.g) { const c = JSON.stringify(s) !== JSON.stringify(G.seats) && f === G.hostId; if (c) { G.seats = s; G.me = s.findIndex(q => q.pid === me.id); } G.adopt({ ep: +m.ep || 1, s }, f); if (G.me < 0) { G.end(); G = null; show('lobby'); paintLobby(); } return; } // ma place a été prise pendant mon absence : retour au salon
   if (G && G.host && !G.over) return; if (doneId === m.g || !s.some(q => q.pid === me.id)) return; begin(s, { id: m.g, ep: +m.ep || 1, host: false, hostId: f }); wide();
 } let doneId;
 function newcomer(id) { // Quelqu'un arrive ou revient pendant la partie : il reprend sa place, ou celle d'un bot.
@@ -197,6 +221,13 @@ function paintLobby() {
   $('start').hidden = !host || full || !room?.connected; $('swap').hidden = full; $('status').textContent = !room?.connected ? 'Connexion en cours…' : me.j === null ? 'Recherche de la partie…' : full ? 'La partie est complète.' : host ? (all.length < 2 ? (me.j ? 'Personne ici : vérifie le code ou attends.' : 'Invite tes amis avec le code ou le QR code.') : all.length + ' joueurs. Lance quand vous êtes prêts.') : all[0].name + ' lance la partie.';
 }
 addEventListener('pagehide', () => room?.send({ t: 'bye' }));
+// Appel, notification, autre appli : l'hôte passe la main tout de suite au lieu de figer la partie des autres.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pad.fire = false; pad.tap = pad.mx = pad.my = 0; if (G && !G.solo && !G.over) room?.send({ t: 'away' }); } else { room?.send({ t: 'q' }); fresh(); } });
+// Une nouvelle version est en ligne : l'accueil se recharge tout seul, pour que tout le monde ait la même.
+async function fresh() {
+  if (window.RDD_SOLO || screenNow !== 'home' || room || document.activeElement?.tagName === 'INPUT') return; const V = /game\.js\?v=(\w+)/, cur = document.querySelector('script[src*="game.js"]')?.src.match(V)?.[1];
+  try { const v = (await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text()).match(V)?.[1]; if (v && cur && v !== cur && sess.get('rddMaj') !== v && screenNow === 'home' && !room && document.activeElement?.tagName !== 'INPUT') { sess.set('rddMaj', v); location.replace(location.pathname + '?maj=' + v + location.hash); } } catch {}
+}
 // ---------- menus ----------
 $('upright').onclick = () => document.body.classList.add('up');
 const saveName = () => { me.name = clean($('name').value); store.set('rddName', me.name); };
@@ -205,7 +236,7 @@ $('join').onclick = () => { saveName(); const c = $('code').value.toUpperCase().
 $('solo').onclick = () => { saveName(); soloPlay(); }; $('back').onclick = () => { leave(); clearHash(); show('home'); }; $('swap').onclick = () => { const t = seating(); me.want = t[0].includes(me) ? 1 : 0; say(); paintLobby(); }; $('start').onclick = launch;
 $('share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Royaumes des Dômes Mini', url: link() }); else { await navigator.clipboard.writeText(link()); $('share').textContent = 'Lien copié'; } } catch {} };
 $('again').onclick = () => { if (G?.solo) soloPlay(); else launch(); }; $('endHome').onclick = () => { leave(); clearHash(); show('home'); }; let q0 = 0; $('quit').onclick = () => { if (now() - q0 < 3) { leave(); clearHash(); show('home'); } else { q0 = now(); toast('Touche encore ✕ pour quitter la partie'); } };
-const clearHash = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch {} };
+const clearHash = () => { sess.set('rddRoom', ''); try { history.replaceState(null, '', location.pathname + location.search); } catch {} };
 // Fiche des classes : ce que fait chaque attaque, avec les chiffres du moment pour ma classe.
 const secs = v => String(v).replace('.', ',') + ' s';
 function facts(s, mul, slot) {
@@ -227,6 +258,7 @@ let last = now(), slowT = 0;
 function loop() {
   requestAnimationFrame(loop); const t = now(), dt = Math.min(.1, t - last); last = t; slowT += dt; const tick = slowT > .1; if (tick) slowT = 0;
   if (room && tick) { if (t - beatT > 1) { say(); if (G?.host && !G.over && !G.solo) for (const p of everyone()) if (p !== me && !G.seats.some(q => q.pid === p.id)) newcomer(p.id); } for (const [id, p] of peers) if (t - p.seen > 8) { peers.delete(id); paintLobby(); } }
+  if (G?.host && G.over && !G.solo && t - G.overT < 6) G.broadcast(t); // un invité en retard voit quand même la fin
   if (!G || $('hud').hidden) return; G.tick(dt); if (!G) return; const V = G.view, h = V.heroes[G.me]; if (!h) return; events(); let aim = null;
   if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : 1 }; } }
   R.frame(V, G.me, G.seats, dt, aim); if (tick) { paint(); minimap(); } if (V.step === P.END && !G.over) { doneId = G.id; finish(); }
@@ -235,5 +267,6 @@ function loop() {
   try { await document.fonts?.load('20px Lilita'); } catch {}
   try { R = new Render($('c'), $('labels')); pics = [0, 1].map(t => R.portraits(CLS.length, t)); } catch (e) { $('load').textContent = 'Ton navigateur ne peut pas afficher la 3D. Essaie avec Chrome ou Safari à jour.'; console.error(e); return; }
   $('name').value = me.name; picker(); const c = location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, ''); if (c.length === 4) { $('code').value = c; $('join').classList.add('big'); $('homeMsg').textContent = 'Écris ton pseudo, puis « Rejoindre ».'; } if (window.RDD_SOLO) { $('create').hidden = $('joinRow').hidden = true; $('solo').className = 'big'; }
-  $('load').remove(); show('home'); loop(); if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__g = { get G() { return G; }, R, me, pad, get peers() { return peers; } };
+  $('load').remove(); show('home'); loop(); if (c.length === 4 && sess.get('rddRoom') === c) enter(c, false); else fresh(); // page rechargée en pleine partie : on y revient seul
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__g = { get G() { return G; }, R, me, pad, get peers() { return peers; } };
 })();

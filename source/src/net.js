@@ -87,7 +87,7 @@ export class Room {
     };
     const state = () => onState(this.connected);
     this.relays = [];
-    this.relays = (forced ? forced.split(',') : RELAYS).map(u => new Relay(u, 'rdd-mini/v5/' + code, text, state));
+    this.relays = (forced ? forced.split(',') : RELAYS).map(u => new Relay(u, 'rdd-mini/v6/' + code, text, state));
     this.wake = () => { if (!document.hidden) this.relays.forEach(r => { if (!r.ready || Date.now() - r.lastIn > 7000) r.kick(); }); };
     document.addEventListener('visibilitychange', this.wake);
     addEventListener('online', this.wake);
@@ -104,20 +104,23 @@ export class Room {
 // la partie continue par les relais : le reste du jeu ne voit pas la différence.
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
 export class Direct {
-  constructor(id, host, signal, onMessage) { Object.assign(this, { id, host, signal, onMessage, tries: 0, last: 0 }); if (host) this.offer(); }
-  get open() { return this.dc?.readyState === 'open'; }
+  constructor(id, host, signal, onMessage) { Object.assign(this, { id, host, signal, onMessage, tries: 0, last: 0, asked: 0 }); if (host) this.offer(); }
+  // Un lien peut rester « ouvert » alors que plus rien ne passe (changement de Wi-Fi, 4G faible) : seul un lien qui reçoit compte.
+  get open() { return this.dc?.readyState === 'open' && performance.now() - this.last < 1200; }
+  // Appelé régulièrement chez l'hôte : rouvre un lien perdu, de moins en moins souvent.
+  check() { if (this.host && !this.ended && !this.open && performance.now() - this.asked > (this.tries < 4 ? 7000 : 20000)) this.offer(); }
   fresh() { this.close(); const pc = this.pc = new RTCPeerConnection(ICE); pc.ondatachannel = e => this.use(e.channel); return pc; }
-  use(dc) { this.dc = dc; dc.onmessage = e => { this.last = performance.now(); try { this.onMessage(JSON.parse(e.data)); } catch {} }; }
+  use(dc) { this.dc = dc; dc.onopen = () => { this.last = performance.now(); this.tries = 0; }; if (dc.readyState === 'open') dc.onopen(); dc.onmessage = e => { this.last = performance.now(); try { this.onMessage(JSON.parse(e.data)); } catch {} }; }
   async full(pc) { if (pc.iceGatheringState !== 'complete') await new Promise(r => { const t = setTimeout(r, 1500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; }); return pc.localDescription.sdp; }
   async offer() {
-    if (typeof RTCPeerConnection === 'undefined' || this.tries++ > 3) return;
+    this.asked = performance.now(); this.tries++; if (typeof RTCPeerConnection === 'undefined') return;
     try { const pc = this.fresh(); this.use(pc.createDataChannel('g', { ordered: false, maxRetransmits: 0 })); await pc.setLocalDescription(await pc.createOffer()); const sdp = await this.full(pc); if (this.pc === pc) this.signal({ k: 'o', sdp }); } catch {}
-    clearTimeout(this.timer); this.timer = setTimeout(() => { if (!this.open && !this.ended) this.offer(); }, 7000);
   }
   async got(m) {
     try { if (m.k === 'o' && !this.host) { const pc = this.fresh(); await pc.setRemoteDescription({ type: 'offer', sdp: String(m.sdp) }); await pc.setLocalDescription(await pc.createAnswer()); const sdp = await this.full(pc); if (this.pc === pc) this.signal({ k: 'a', sdp }); } else if (m.k === 'a' && this.host && this.pc?.signalingState === 'have-local-offer') await this.pc.setRemoteDescription({ type: 'answer', sdp: String(m.sdp) }); } catch {}
   }
-  send(text) { if (!this.open || this.dc.bufferedAmount > 60000) return false; try { this.dc.send(text); return true; } catch { return false; } }
+  // Renvoie false si le message doit (aussi) passer par les relais.
+  send(text) { if (this.dc?.readyState !== 'open' || this.dc.bufferedAmount > 60000) return false; try { this.dc.send(text); return this.open; } catch { return false; } }
   close() { try { this.dc?.close(); this.pc?.close(); } catch {} this.dc = this.pc = null; }
-  end() { this.ended = true; clearTimeout(this.timer); this.close(); }
+  end() { this.ended = true; this.close(); }
 }

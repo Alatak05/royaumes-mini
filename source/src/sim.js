@@ -1,6 +1,6 @@
 // La partie : tout est décidé ici, sur un seul téléphone (l'hôte). Aucun affichage, donc testable sous Node.
 import { cellAt, solid, inBush, biomeOf, collide, steer, clearShot, ARENA, HEART_X, X0, Y0, T, COLS, MAP_ROWS, grid } from './map.js';
-import { CLS, K, KN, STAGES, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, BOSS, rankOf } from './data.js';
+import { CLS, K, KN, STAGES, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, BOSS, ARENA_DMG, rankOf } from './data.js';
 
 const R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const pick = a => a[R() * a.length | 0];
@@ -17,11 +17,11 @@ export class Sim {
   constructor(seats) {
     this.t = 0; this.units = new Map(); this.next = 10; this.evs = []; this.evId = 1; this.shots = []; this.zones = []; this.later = [];
     this.stage = 0; this.step = P.COUNT; this.left = TIME.COUNT; this.winner = -1; this.spawnT = 0; this.bossCame = false;
-    this.teams = [0, 1].map(() => ({ up: [0, 0, 0, 0], wins: 0, boss: 0 })); this.sent = new Map(); this.gone = [];
+    this.teams = [0, 1].map(() => ({ up: [0, 0, 0, 0], wins: 0, boss: 0 })); this.gone = [];
     const n = [0, 0];
     this.heroes = seats.map((s, i) => {
       const slot = n[s.team]++;
-      const h = { id: i, pid: s.pid, team: s.team, slot, cls: 0, has: 1, lvl: 1, xp: 0, x: base(s.team).x, y: slot ? 2 : -2, ang: s.team ? Math.PI : 0, an: 0, sup: 0, cdA: 0, cdS: 0, cdR: 0, roll: 0, stun: 0, slow: 0, frog: 0, guard: 0, titan: 0, invul: 0, hid: 0, dead: 0, out: 0, tp: 1, k: 0, d: 0, dmgOut: 0, gold: 0, goldOut: 0, regen: 0, seen: -9, inp: null, casts: new Set(), br: { t: R(), goal: null, str: 1 }, mx: 0, my: 0, r: .6 };
+      const h = { id: i, pid: s.pid, team: s.team, slot, cls: 0, has: 1, lvl: 1, xp: 0, x: base(s.team).x, y: slot ? 2 : -2, ang: s.team ? Math.PI : 0, an: 0, sup: 0, cdA: 0, cdS: 0, cdR: 0, roll: 0, stun: 0, slow: 0, frog: 0, guard: 0, titan: 0, invul: 0, hid: 0, dead: 0, out: 0, tp: 1, k: 0, d: 0, dmgOut: 0, gold: 0, goldOut: 0, hurt: -9, seen: -9, inp: null, casts: new Set(), br: { t: R(), goal: null, str: 1 }, mx: 0, my: 0, r: .6 };
       h.mhp = h.hp = this.hpMax(h); h.r = CLS[h.cls].r; this.units.set(i, h); return h;
     });
     this.hearts = [0, 1].map(t => { const u = this.mk('coeur', t, t ? HEART_X : -HEART_X, 0, { id: 4 + t }); return u; });
@@ -59,6 +59,7 @@ export class Sim {
   hurt(u, n, src) {
     if (!this.hittable(u) || n <= 0) return 0;
     if (u.guard > 0) n *= .5;
+    if (this.step === P.FIGHT) n *= ARENA_DMG; // héros et invocations
     if (src && this.teams[src.team]?.boss > 0) n *= 1 + BOSS.bonus; // héros, invocations et armée
     if (u.key === 'coeur') { const h = src && src.own < 0 && !isHero(src); n *= h ? 1 : .55; }
     n = Math.max(1, Math.round(n)); const real = Math.min(n, u.hp); u.hp -= n; u.hurt = this.t;
@@ -73,7 +74,8 @@ export class Sim {
   rebirth(h) {
     const s = CLS[h.cls].u; h.phx = 0; h.hp = Math.round(h.mhp * s.back); h.invul = 1; h.stun = h.slow = h.pois = 0; this.ev('h', h.id, h.hp); this.ev('a', 4, +h.x.toFixed(1), +h.y.toFixed(1), s.r); this.area(h, h.x, h.y, s.r, s.dmg * this.mult(h));
   }
-  heal(u, n) { if (u.hp <= 0 || u.dead) return; n = Math.min(Math.round(n), u.mhp - u.hp); if (n > 0) { u.hp += n; this.ev('h', u.id, n); } }
+  // raw : soin déjà proportionnel aux dégâts, donc pas réduit une seconde fois dans l'arène.
+  heal(u, n, raw) { if (u.hp <= 0 || u.dead) return; if (this.step === P.FIGHT && isHero(u) && !raw) n *= ARENA_DMG; n = Math.min(Math.round(n), u.mhp - u.hp); if (n > 0) { u.hp += n; this.ev('h', u.id, n); } }
   area(src, x, y, r, dmg, o = {}) { for (const u of [...this.units.values()]) if (this.foe(src, u) && Math.hypot(u.x - x, u.y - y) < r + u.r * .7) { this.hurt(u, dmg, src); if (o.stun) this.stun(u, o.stun, o.frog); if (o.slow) u.slow = Math.max(u.slow || 0, o.slow); } }
   stun(u, t, frog) { if (u.key === 'coeur' || u.key === 'cheval' || u.guard > 0 || u.titan > 0) return; if (u.key && K[u.key].rk === 3) t *= .4; u.stun = Math.max(u.stun, t); u.wind = 0; u.act = null; if (frog) u.frog = t; }
   die(u, src, h) {
@@ -111,13 +113,15 @@ export class Sim {
     const clean = () => { for (const u of [...this.units.values()]) if (u.own >= 0) this.drop(u); this.zones = []; };
     if (step === P.FARM) this.say('farm', this.stage);
     if (step === P.PREP) { clean(); for (const u of [...this.units.values()]) if (u.key && K[u.key].army && u.team < 2 && u.key !== 'coeur') this.drop(u); for (const h of this.heroes) this.home(h); this.say('prep', this.stage); }
-    if (step === P.INTRO) { clean(); for (const h of this.heroes) { h.dead = h.out = 0; h.cdS = h.cdA = h.stun = h.slow = h.frog = h.phx = 0; h.hp = h.mhp; this.warp(h, ARENA.x + (h.team ? 12 : -12), ARENA.y + (h.slot ? 3 : -3)); h.ang = h.team ? Math.PI : 0; } this.winner = -1; this.say('battle', this.stage); }
+    if (step === P.INTRO) { clean(); for (const h of this.heroes) { h.dead = h.out = 0; h.cdS = h.cdA = 0; this.cure(h); h.hp = h.mhp; this.warp(h, ARENA.x + (h.team ? 12 : -12), ARENA.y + (h.slot ? 3 : -3)); h.ang = h.team ? Math.PI : 0; } this.winner = -1; this.say('battle', this.stage); }
     if (step === P.FIGHT) this.say('fight');
     if (step === P.RESULT) { if (this.winner >= 0) this.teams[this.winner].wins++; this.say('won', this.winner); }
     if (step === P.ASSAULT) { this.say('assault'); this.waveT = 0; }
     if (step === P.END) this.say('end', this.winner);
   }
-  home(h) { h.dead = h.out = 0; h.stun = h.slow = h.frog = h.hid = h.phx = 0; h.hp = h.mhp; const b = base(h.team); this.warp(h, b.x, h.slot ? 2.5 : -2.5); }
+  // Rien ne suit un héros d'une phase à l'autre : ni poison, ni étourdissement, ni bonus de sort.
+  cure(h) { h.stun = h.slow = h.frog = h.pois = h.hid = h.phx = h.guard = h.titan = h.rage = h.whirl = 0; h.pend = null; }
+  home(h) { h.dead = h.out = 0; this.cure(h); h.hp = h.mhp; const b = base(h.team); this.warp(h, b.x, h.slot ? 2.5 : -2.5); }
   warp(h, x, y) { h.x = x; h.y = y; h.tp = (h.tp + 1) % 1000; h.dash = null; h.past = []; h.br.goal = null; if (h.inp) h.inp.fire = 0; }
   army(team, mul, n = 4) {
     const s = team ? 1 : -1; this.mk('cheval', team, s * 36, 0, { mh: mul, md: mul });
@@ -177,16 +181,16 @@ export class Sim {
     h.cdA = a.cd * (h.rage > 0 ? .75 : 1); h.ang = m.a; h.an = (h.an + 1) % 100; h.lastFire = this.t; h.fireAng = m.a;
     if (h.hid > 0) { mul *= CLS[h.cls].u.mul || 1; h.hid = 0; }
     if (a.k === 'melee') {
-      if (a.fire) this.ev('f', +h.x.toFixed(1), +h.y.toFixed(1), +m.a.toFixed(2), a.range); else this.ev('v', h.id, a.range * (h.titan > 0 ? 1.25 : 1));
+      if (a.fire) this.ev('f', +h.x.toFixed(1), +h.y.toFixed(1), +m.a.toFixed(2), a.range, h.id); else this.ev('v', h.id, a.range * (h.titan > 0 ? 1.25 : 1));
       const rg = a.range * (h.titan > 0 ? 1.25 : 1);
-      for (const u of [...this.units.values()]) if (this.foe(h, u) && dist(h, u) < rg + u.r && (dist(h, u) < u.r + .8 || Math.abs(wrap(Math.atan2(u.y - h.y, u.x - h.x) - m.a)) < a.arc)) { const n = this.hurt(u, a.dmg * mul, h); if (a.steal) this.heal(h, n * a.steal); }
+      for (const u of [...this.units.values()]) if (this.foe(h, u) && dist(h, u) < rg + u.r && (dist(h, u) < u.r + .8 || Math.abs(wrap(Math.atan2(u.y - h.y, u.x - h.x) - m.a)) < a.arc)) { const n = this.hurt(u, a.dmg * mul, h); if (a.steal) this.heal(h, n * a.steal, 1); }
     } else this.shoot(h, a, m.a, a.dmg * mul);
   }
   shoot(src, s, a, dmg) {
     const n = s.count || 1;
     for (let i = 0; i < n; i++) {
       const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set() };
-      this.shots.push(sh); this.ev('s', sh.id, +sh.x.toFixed(1), +sh.y.toFixed(1), +b.toFixed(3), sh.v, sh.left, sh.look);
+      this.shots.push(sh); this.ev('s', sh.id, +sh.x.toFixed(1), +sh.y.toFixed(1), +b.toFixed(3), sh.v, sh.left, sh.look, isHero(src) ? src.id : -1);
     }
   }
   // slot 1 : sort, slot 2 : super. (ax, ay) : visée, longueur 0 à 1 ; rien : visée automatique.
@@ -204,7 +208,7 @@ export class Sim {
       case 'rebirth': h.phx = s.t; this.heal(h, h.mhp * s.heal); fx(4, h.x, h.y, 2.5); break;
       case 'rewind': {
         const o = h.past?.[0] || { x: h.x, y: h.y, hp: h.hp }, boom = () => { fx(8, h.x, h.y, s.r); this.area(h, h.x, h.y, s.r, s.dmg * mul, { slow: 1.5 }); }; boom();
-        this.warp(h, o.x, o.y); h.invul = Math.max(h.invul, .4); this.heal(h, o.hp - h.hp); boom(); break;
+        this.warp(h, o.x, o.y); h.invul = Math.max(h.invul, .4); this.heal(h, o.hp - h.hp, 1); boom(); break;
       }
       case 'rage': h.rage = s.t; this.heal(h, h.mhp * s.heal); break;
       case 'whirl': h.whirl = s.t; h.whT = 0; break;
@@ -278,20 +282,24 @@ export class Sim {
     if (this.playing) h.sup = Math.min(100, h.sup + dt * 1.2);
     if (CLS[h.cls].s.k === 'rewind' && (h.pastT = (h.pastT || 0) - dt) <= 0) { h.pastT = .25; (h.past ||= []).push({ x: h.x, y: h.y, hp: h.hp }); if (h.past.length > 12) h.past.shift(); }
     const safe = this.atHome(h) && this.step !== P.PREP; if (this.t - h.hurt > (safe ? 1.5 : 4) && this.step !== P.FIGHT) h.hp = Math.min(h.mhp, h.hp + h.mhp * (safe ? .22 : .07) * dt);
-    const human = h.inp && this.t - h.seen < 3; h.human = human;
+    const human = !!h.inp && this.t - h.seen < 3; if (human && h.human === false) h.tp = (h.tp + 1) % 1000; h.human = human; // de retour après le bot : le joueur repart de là où est son héros
+    if (h.pend) { if (this.t > h.pend.t) h.pend = null; else if (h.pend.f()) h.pend = null; }
     if (human) {
       if (h.inp.tp === h.tp) { // position décidée par le téléphone du joueur, avec une vitesse plausible
-        const m = 1.2 + 26 * dt, dx = h.inp.x - h.x, dy = h.inp.y - h.y, d = Math.hypot(dx, dy), f = d > m ? m / d : 1; h.x += dx * f; h.y += dy * f;
+        // Les positions arrivent par à-coups : entre deux, le héros continue sur sa lancée, puis se recale en douceur.
+        const I = h.inp, far = Math.hypot(I.x - h.x, I.y - h.y);
+        if (h.loc || h.dash || far > 1.6) { const m = 1.2 + 26 * dt, f = far > m ? m / far : 1; h.x += (I.x - h.x) * f; h.y += (I.y - h.y) * f; }
+        else { const v = CLS[h.cls].spd * (h.slow > 0 || h.pois > 0 ? .6 : 1) * (h.rage > 0 ? 1.25 : 1), a = Math.max(-.04, Math.min(.12, this.t - h.at)), go = this.t - h.at < .25 ? dt : 0, k = Math.min(1, dt * 7); h.x += I.mx * v * go; h.y += I.my * v * go; h.x += (I.x + I.mx * v * a - h.x) * k; h.y += (I.y + I.my * v * a - h.y) * k; }
         if (!h.dash?.jump) collide(h, .5);
       }
       if (h.inp.mx || h.inp.my) { if (this.t - (h.lastFire || -9) > .35) h.ang = Math.atan2(h.inp.my, h.inp.mx); h.mv = 1; } else h.mv = 0;
-      if (h.inp.fire && this.playing) this.attack(h, h.inp.ax, h.inp.ay);
+      if (h.inp.fire && this.playing && this.t - h.seen < .6) this.attack(h, h.inp.ax, h.inp.ay);
     } else this.bot(h, dt);
     if (h.whirl > 0 && this.playing && (h.whT -= dt) <= 0) { h.whT = .25; const s = CLS[h.cls].s; this.area(h, h.x, h.y, s.r, s.dps * .25 * this.mult(h)); h.lastFire = this.t; h.fireAng = h.ang; }
     if (this.step === P.PREP || this.step === P.COUNT) { const b = base(h.team); if (!human) { h.x = Math.max(b.x - 7, Math.min(b.x + 7, h.x)); h.y = Math.max(-7, Math.min(7, h.y)); } }
     if (h.dash) {
       const D = h.dash; D.t -= dt; if (!human) { const st = 3; for (let i = 0; i < st; i++) { h.x += Math.cos(D.a) * D.v * dt / st; h.y += Math.sin(D.a) * D.v * dt / st; if (!D.jump) collide(h, .5); } }
-      if (D.dmg) for (const u of [...this.units.values()]) if (this.foe(h, u) && !D.hit.has(u.id) && dist(h, u) < h.r + u.r + .7) { D.hit.add(u.id); const n = this.hurt(u, D.dmg, h); if (D.steal) this.heal(h, n * D.steal); if (D.stun) this.stun(u, D.stun); }
+      if (D.dmg) for (const u of [...this.units.values()]) if (this.foe(h, u) && !D.hit.has(u.id) && dist(h, u) < h.r + u.r + .7) { D.hit.add(u.id); const n = this.hurt(u, D.dmg, h); if (D.steal) this.heal(h, n * D.steal, 1); if (D.stun) this.stun(u, D.stun); }
       if (D.t <= (human ? -.12 : 0)) { h.dash = null; if (!human) Object.assign(h, this.free(h.x, h.y)); }
     }
     if (!human) h.mv = Math.hypot(h.x - px, h.y - py) > .02 ? 1 : 0;
@@ -397,10 +405,10 @@ export class Sim {
   // ---------- état envoyé aux téléphones ----------
   packHero(h) { return [h.cls, h.lvl, h.lvl >= LV_MAX ? 100 : h.xp / xpNeed(h.lvl) * 100 | 0, Math.ceil(h.hp), h.mhp, Math.round(h.x * 50), Math.round(h.y * 50), Math.round((this.t - (h.lastFire || -9) < .35 ? h.fireAng ?? h.ang : h.ang) * 50), h.an, Math.ceil(h.cdS * 10), h.sup | 0, flags(h) | (h.human ? 256 : 0), Math.ceil(h.dead * 10), h.tp, h.k, h.d, h.dmgOut | 0, h.goldOut, h.has, h.gold]; }
   packUnit(u) { return [u.id, K[u.key].i, u.team, Math.round(u.x * 20), Math.round(u.y * 20), Math.ceil(u.hp), u.mhp, Math.round(u.ang * 20), u.an, flags(u), u.own]; }
-  // track : garde en mémoire ce qui est déjà parti, pour n'envoyer ensuite que ce qui change.
-  snap(full, evs = [], track = true) {
-    const u = []; for (const x of this.units.values()) if (!isHero(x)) { const p = this.packUnit(x); if (track) { const s = p.join(); if (!full && this.sent.get(x.id) === s) continue; this.sent.set(x.id, s); } u.push(p); }
-    if (track) for (const g of this.gone) this.sent.delete(g[0]);
+  // sent : ce qui est déjà parti sur cette liaison, pour n'envoyer ensuite que ce qui change.
+  snap(full, evs = [], sent = null) {
+    const u = []; for (const x of this.units.values()) if (!isHero(x)) { const p = this.packUnit(x); if (sent) { const s = p.join(); if (!full && sent.get(x.id) === s) continue; sent.set(x.id, s); } u.push(p); }
+    if (sent) for (const g of this.gone) sent.delete(g[0]);
     return { t: +this.t.toFixed(3), F: full ? 1 : 0, p: [this.stage, this.step, +this.left.toFixed(1), this.winner], g: this.teams.map(t => [t.wins, ...t.up, Math.ceil(t.boss)]), h: this.heroes.map(h => this.packHero(h)), u, x: this.gone.map(g => g[0]), z: this.zones.map(z => [z.id, z.look, +z.x.toFixed(1), +z.y.toFixed(1), z.r, z.src.team]), v: evs };
   }
   // Un autre téléphone reprend la partie à partir du dernier état reçu.

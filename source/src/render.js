@@ -15,7 +15,7 @@ export class Render {
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#2a1f45'); this.cam = new THREE.PerspectiveCamera(34, 2, 5, 70); this.look = new THREE.Vector3(); this.shake = 0;
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#8a7fb0', 2.3)); const sun = new THREE.DirectionalLight('#fff1d0', 1.7); sun.position.set(-5, 10, 6); this.scene.add(sun);
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true }); this.white = new THREE.MeshBasicMaterial({ color: '#fff' }); this.ghost = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .4 }); this.ice = new THREE.MeshLambertMaterial({ vertexColors: true, color: '#8fd4ff', emissive: '#1f5f9f' }); this.gold = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8a6a10' });
-    this.pace = new Pace(window.devicePixelRatio || 1); this.objs = new Map(); this.shots = new Map(); this.fx = []; this.zo = new Map(); this.dmg = []; this.time = 0;
+    this.pace = new Pace(window.devicePixelRatio || 1); this.objs = new Map(); this.shots = new Map(); this.fx = []; this.zo = new Map(); this.dmg = []; this.time = 0; this.wait = [];
     this.ground(); this.decor(); this.pools(); this.resize(); addEventListener('resize', () => { this.pace.calm(); this.resize(); });
   }
   resize() {
@@ -72,6 +72,7 @@ export class Render {
   // ---------- effets annoncés par l'hôte ----------
   event(e, V, me) {
     const [, k, a, b, c, d, f, g, h2] = e; const mine = V.heroes[me];
+    if (this.known(e, me)) return true;
     if (k === 's') { const age = Math.max(0, V.delay * .4); this.shots.set(a, { x: b, y: c, a: d, v: f, left: g, look: h2, x0: b, t: 0 }); }
     else if (k === 'x') { const s = this.shots.get(a); if (s) this.burst(b, 1, c, LOOK[s.look][0], d ? 12 : 4, d ? 5 : 3, d ? .4 : .22); if (d) { const col = s ? LOOK[s.look][0] : '#fff'; this.ringFx(b, c, d, col); } this.shots.delete(a); }
     else if (k === 'd') { const u = this.pos(V, a); if (!u) return; if (this.time - (u.flash || 0) > .16) u.flash = this.time + .07; if (c === me || a === me || (c >= 0 && Math.hypot(u.x - this.look.x, u.y - this.look.z) < 9 && b > 200)) this.number(u.x, 2.2 + (u.key ? K[u.key].h * .35 : .6), u.y, b, a === me ? 'bad' : c === me ? (b > 900 ? 'big' : '') : 'soft'); if (a === me && b > u.mhp * .12) this.shake = .3; }
@@ -89,6 +90,17 @@ export class Render {
     else if (k === 'w') this.warn(a, b, c, d, f, g, h2, e[9]);
     else if (k === 'r') for (let i = 1; i < d; i += 1.3) this.burst(a + Math.cos(c) * i, .3, b + Math.sin(c) * i, ['#7a4f2c', '#58b04e'], 3, 3, .5);
   }
+  // ---------- mes coups, montrés tout de suite sans attendre l'hôte ----------
+  mineShot(h, s, a) {
+    const n = s.count || 1; for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * (s.fan || 0), id = 'p' + (this.pn = (this.pn || 0) + 1); this.shots.set(id, { x: h.x + Math.cos(b) * h.r0, y: h.y + Math.sin(b) * h.r0, a: b, v: s.v, left: s.range, look: s.look, t: 0, pred: 1, pierce: s.pierce, splash: s.splash }); this.wait.push({ k: 's', look: s.look, id, t: this.time }); }
+  }
+  mineHit(h, s, a, big) { if (s.fire) this.event([0, 'f', h.x, h.y, a, s.range, -1], { heroes: [] }, -1); else this.slash(h, s.range * (big ? 1.25 : 1)); this.wait.push({ k: s.fire ? 'f' : 'v', t: this.time }); }
+  // L'hôte confirme un coup déjà montré : on garde celui de l'écran.
+  known(e, me) {
+    const k = e[1], own = k === 's' ? e[9] : k === 'v' ? e[2] : k === 'f' ? e[6] : -1; if (own !== me || own < 0 || !this.wait.length) return false;
+    this.wait = this.wait.filter(w => this.time - w.t < 1.2); const i = this.wait.findIndex(w => w.k === k && (k !== 's' || w.look === e[8])); if (i < 0) return false; const w = this.wait.splice(i, 1)[0];
+    if (k === 's') { const s = this.shots.get(w.id); this.shots.delete(w.id); if (s) { s.a += Math.atan2(Math.sin(e[5] - s.a), Math.cos(e[5] - s.a)) * .5; this.shots.set(e[2], s); } } return true;
+  }
   ringFx(x, y, r, c) { this.flat(this.ringG, c, .9, .4, (e, t) => { e.m.position.set(x, .08, y); const s = r * (.3 + .7 * Math.sqrt(t)); e.m.scale.set(s, 1, s); e.m.material.opacity = 1 - t; }); this.flat(this.disc, c, .4, .35, (e, t) => { e.m.position.set(x, .06, y); e.m.scale.set(r, 1, r); e.m.material.opacity = .4 * (1 - t); }); }
   slash(u, r) { const g = this.slashG ||= {}, k = r.toFixed(1), geo = g[k] ||= new THREE.RingGeometry(r * .45, r, 14, 1, -1.1, 2.2).rotateX(-Math.PI / 2); this.flat(geo, '#ffffff', .7, .16, (e, t) => { e.m.position.set(u.x, .8, u.y); e.m.rotation.y = -u.ang + (t - .5) * .5; e.m.material.opacity = .7 * (1 - t); }); }
   bolt(x1, y1, x2, y2) { const n = 5; let px = x1, py = y1; for (let i = 1; i <= n; i++) { const f = i / n, j = i < n ? 1 : 0, x = x1 + (x2 - x1) * f + (Math.random() - .5) * j, y = y1 + (y2 - y1) * f + (Math.random() - .5) * j, l = Math.hypot(x - px, y - py), a = Math.atan2(y - py, x - px), X = px, Y = py; this.flat(this.rect, i % 2 ? '#fff' : '#8fe9ff', 1, .25, (e, t) => { e.m.position.set(X, 1, Y); e.m.rotation.y = -a; e.m.scale.set(l, 1, .22 * (1 - t)); }); px = x; py = y; } this.burst(x2, 1, y2, ['#8fe9ff', '#fff'], 8, 4, .25); }
@@ -105,7 +117,7 @@ export class Render {
   }
   draw(u, o, dt, moving, attackT) {
     const p = o.p, m = o.m; o.ph += dt * (moving ? 11 : 2.6); const s = Math.sin(o.ph); o.a = o.a === undefined ? u.ang : lerpA(o.a, u.ang, Math.min(1, dt * 16)); o.g.rotation.y = Math.PI / 2 - o.a;
-    if (o.an !== u.an) { if (o.an >= 0) o.swing = 1; o.an = u.an; } o.swing = Math.max(0, o.swing - dt * 4.2); const w = o.swing > 0 ? Math.sin((1 - o.swing) * Math.PI) : 0;
+    const an = u.anL ?? u.an; if (o.an !== an) { if (o.an >= 0) o.swing = 1; o.an = an; } o.swing = Math.max(0, o.swing - dt * 4.2); const w = o.swing > 0 ? Math.sin((1 - o.swing) * Math.PI) : 0;
     let y = 0, sy = 1; if (m.hop) { const j = moving ? Math.abs(Math.sin(o.ph * .55)) : 0; y = j * .55; sy = 1 + (moving ? (j - .5) * .22 : s * .04); } else if (m.float) y = Math.sin(o.ph * .5) * .15 + .1; else { y = moving ? Math.abs(s) * .1 : 0; sy = 1 + (moving ? 0 : s * .018); }
     o.g.position.set(u.x, y, u.y); const k = o.k = (o.k || 1) + ((u.scale || 1) - (o.k || 1)) * Math.min(1, dt * 8); o.g.scale.set(k * (2 - sy), k * sy, k * (2 - sy));
     p.body.rotation.x = moving && !m.float ? .1 : 0; p.body.rotation.x += w * .22; p.body.rotation.y = w * -.25;
@@ -140,7 +152,7 @@ export class Render {
     for (const [id, o] of this.objs) if (!seen.has(id)) { this.scene.remove(o.g); this.objs.delete(id); }
     const zs = new Set(); for (const [id, look, x, y, r, t] of V.zones) { zs.add(id); let m = this.zo.get(id); if (!m) { const dome = look === 3; m = new THREE.Mesh(dome ? this.domeG : this.disc, new THREE.MeshBasicMaterial({ color: TEAM[t], transparent: true, opacity: dome ? .26 : .3, depthWrite: false })); m.position.set(x, .05, y); m.scale.set(r, dome ? r * .8 : 1, r); if (dome) this.ringFx(x, y, r, '#fff3a8'); m.renderOrder = 2; this.zo.set(id, m); this.scene.add(m); } if (look === 4) { if (Math.random() < dt * 45) { const a = Math.random() * 6.3, q = Math.sqrt(Math.random()) * r; this.P.push({ x: x + Math.cos(a) * q, y: .2, z: y + Math.sin(a) * q, vx: 0, vz: 0, vy: 3.5, c: ['#ffd23b', '#ff8a1f', '#ff4d1f'][Math.random() * 3 | 0], s: .4, t: 0, l: .45, nog: 1 }); } } else if (look !== 3 && Math.random() < dt * 40) { const a = Math.random() * 6.3, q = Math.sqrt(Math.random()) * r; this.P.push({ x: x + Math.cos(a) * q, y: 4.5, z: y + Math.sin(a) * q, vx: 0, vz: 0, vy: -14, c: '#fff0c9', s: .16, t: 0, l: .32, nog: 1, tall: 6 }); } }
     for (const [id, m] of this.zo) if (!zs.has(id)) { this.scene.remove(m); m.material.dispose(); this.zo.delete(id); }
-    for (const [id, s] of this.shots) { const d = s.v * dt; s.x += Math.cos(s.a) * d; s.y += Math.sin(s.a) * d; s.left -= d; if (s.left < -1) { this.shots.delete(id); continue; } const L = LOOK[s.look], sz = L[1] * 1.7; Q.setFromAxisAngle(UP, -s.a); const q = Q.clone(); this.put(this.bulletIn, s.x, 1, s.y, sz * L[2] + .12, sz + .12, sz + .12, q); this.put(this.bullet, s.x, 1, s.y, sz * L[2], sz, sz, q, L[0]); if (s.look === 1 && Math.random() < .5) this.P.push({ x: s.x, y: 1, z: s.y, vx: 0, vz: 0, vy: 1, c: '#ffd23b', s: .4, t: 0, l: .25, nog: 1 }); }
+    for (const [id, s] of this.shots) { const d = s.v * dt; s.x += Math.cos(s.a) * d; s.y += Math.sin(s.a) * d; s.left -= d; if (s.left < -1) { this.shots.delete(id); continue; } if (s.pred && !s.hide) s.hide = s.left < 0 || [1, 9].includes(cellAt(s.x, s.y)) || (!s.pierce && (V.heroes.some(h => h.vis && seats[h.id].team !== my && Math.hypot(h.x - s.x, h.y - s.y) < .9) || [...V.units.values()].some(u => u.team !== my && u.hp > 0 && Math.hypot(u.x - s.x, u.y - s.y) < K[u.key].r + .3))); if (s.hide) continue; const L = LOOK[s.look], sz = L[1] * 1.7; Q.setFromAxisAngle(UP, -s.a); const q = Q.clone(); this.put(this.bulletIn, s.x, 1, s.y, sz * L[2] + .12, sz + .12, sz + .12, q); this.put(this.bullet, s.x, 1, s.y, sz * L[2], sz, sz, q, L[0]); if (s.look === 1 && Math.random() < .5) this.P.push({ x: s.x, y: 1, z: s.y, vx: 0, vz: 0, vy: 1, c: '#ffd23b', s: .4, t: 0, l: .25, nog: 1 }); }
     this.P = this.P.filter(p => { p.t += dt; if (p.t > p.l) return false; if (!p.nog) p.vy -= 14 * dt; p.x += p.vx * dt; p.y = Math.max(.1, p.y + p.vy * dt); p.z += p.vz * dt; const s = p.s * (1 - p.t / p.l * .9); this.put(this.parts, p.x, p.y, p.z, s, s * (p.tall || 1), s, null, p.c); return true; });
     this.fx = this.fx.filter(e => { e.t += dt; if (e.t >= e.life) { this.kill(e); return false; } e.f(e, e.t / e.life); return true; });
     for (const n of this.num) if (n.t > 0) { n.t -= dt; const s = this.proj(n.x, n.y + (.7 - n.t) * 1.8, n.z); n.e.style.transform = `translate(${s.x | 0}px,${s.y | 0}px) translate(-50%,-50%) scale(${Math.min(1, (.7 - n.t) * 9)})`; n.e.style.opacity = n.t < .2 ? n.t * 5 : 1; if (n.t <= 0) n.e.style.opacity = 0; }
@@ -150,7 +162,7 @@ export class Render {
     this.r.render(this.scene, this.cam);
   }
   proj(x, y, z) { const v = this._v ||= new THREE.Vector3(); v.set(x, y, z).project(this.cam); return { x: (v.x * .5 + .5) * this.w, y: (-v.y * .5 + .5) * this.h }; }
-  clear() { for (const o of this.objs.values()) this.scene.remove(o.g); this.objs.clear(); this.shots.clear(); this.fx.forEach(e => this.kill(e)); this.fx = []; this.P = []; for (const m of [...this.zo.values()]) this.scene.remove(m); this.zo.clear(); }
+  clear() { for (const o of this.objs.values()) this.scene.remove(o.g); this.objs.clear(); this.shots.clear(); this.wait = []; this.fx.forEach(e => this.kill(e)); this.fx = []; this.P = []; for (const m of [...this.zo.values()]) this.scene.remove(m); this.zo.clear(); }
   // Jugement : une grande épée de lumière plantée dans le sol.
   sword(x, y) { const m = new THREE.Mesh(this.swordG ||= build([['b', '#fff3a8', 0, 1.6, 0, .34, 2.6, .12], ['p', '#fff3a8', 0, .2, 0, .34, .5, .12, 3.14], ['b', '#ffcb2e', 0, 3, 0, 1.1, .2, .2], ['c', '#9a5b2c', 0, 3.4, 0, .16, .7, .16]], .06), this.mat); this.scene.add(m); const e = { m, t: 0, life: .6, keep: 1, f: (e, t) => { m.position.set(x, Math.max(0, 6 - t * 30) - (t > .75 ? (t - .75) * 12 : 0), y); } }; e.f(e, 0); this.fx.push(e); }
   // Roulade : le personnage tourne sur lui-même autour de son centre.
