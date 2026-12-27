@@ -13,8 +13,8 @@ export const CLS = [
     s: { n: 'Boule de feu', d: 'Explose en touchant', cd: 6, k: 'shot', dmg: 900, range: 10, v: 14, look: 1, splash: 2.6, r: .5 }, u: { n: 'Givre', d: 'Gèle tout autour de toi', k: 'nova', r: 5, dmg: 700, stun: 2 } },
   { n: 'Archer', rk: 0, cost: 450, role: 'Tire très loin', hp: 2300, spd: 6.1, r: .55, col: '#4fbf4a', atk: { n: 'Flèche', d: 'Tire très loin et très vite', k: 'shot', dmg: 290, cd: .55, range: 10.5, v: 24, look: 5 },
     s: { n: 'Rafale', d: '6 flèches en éventail', cd: 6, k: 'shot', dmg: 300, range: 9.5, v: 23, look: 5, count: 6, fan: .13 }, u: { n: 'Pluie de flèches', d: 'Une zone reste sous les flèches', k: 'zone', range: 10, r: 3.6, t: 4, dps: 640, look: 1 } },
-  { n: 'Nécromancien', rk: 1, cost: 500, role: 'Invoque des squelettes', hp: 2900, spd: 5.9, r: .55, col: '#7dff6b', atk: { n: 'Crâne maudit', d: 'Lance un projectile à distance', k: 'shot', dmg: 390, cd: .7, range: 8, v: 15, look: 6 },
-    s: { n: 'Squelettes', d: 'Appelle 3 squelettes', cd: 11, k: 'sum', pet: 'squel', count: 3 }, u: { n: 'Armée des morts', d: '6 squelettes d\'un coup', k: 'sum', pet: 'squel', count: 6 } },
+  { n: 'Nécromancien', rk: 1, cost: 500, role: 'Invoque des squelettes', hp: 3200, spd: 5.9, r: .55, col: '#7dff6b', atk: { n: 'Crâne maudit', d: 'Lance un projectile à distance', k: 'shot', dmg: 410, cd: .7, range: 8, v: 15, look: 6 },
+    s: { n: 'Squelettes', d: 'Appelle 3 squelettes', cd: 9, k: 'sum', pet: 'squel', count: 3 }, u: { n: 'Armée des morts', d: '6 squelettes d\'un coup', k: 'sum', pet: 'squel', count: 6 } },
   { n: 'Ninja', rk: 1, cost: 600, role: 'Rapide et sournois', hp: 3300, spd: 6.7, r: .55, col: '#5b4bff', atk: { n: 'Lames jumelles', d: 'Frappe très vite, de tout près', k: 'melee', dmg: 260, cd: .36, range: 2.4, arc: 1 },
     s: { n: 'Lame éclair', d: 'Traverse les ennemis', cd: 5, k: 'dash', dist: 7.5, dmg: 850, stun: 0 }, u: { n: 'Ombre', d: 'Invisible 5 s, prochain coup ×4', k: 'stealth', t: 5, mul: 4 } },
   { n: 'Tank', rk: 1, cost: 850, role: 'Gros chevalier, encaisse tout', hp: 4600, spd: 5.5, r: .78, col: '#7f93b5', atk: { n: 'Marteau', d: 'Frappe large les ennemis devant toi', k: 'melee', dmg: 330, cd: .8, range: 2.9, arc: 1.3 },
@@ -62,7 +62,7 @@ export const K = {
   zombie: { n: 'Zombie', b: 1, rk: 0, hp: 600, dmg: 120, cd: 1.3, reach: 1, spd: 2.9, r: .5, ag: 10, h: 1.6, extra: 1, life: 25 },
   chevalier: { n: 'Chevalier noir', b: 1, rk: 3, hp: 17500, dmg: 620, cd: 1.1, reach: 2.2, spd: 5.4, r: 1.1, ag: 11, h: 3, sp: { k: 'charge', cd: 6, dmg: 1050, dist: 10, w: .65 } },
   // Alliés invoqués (chiffres de base, puis bonus du maître)
-  squel: { n: 'Squelette', pet: 1, hp: 633, dmg: 165, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 18 },
+  squel: { n: 'Squelette', pet: 1, hp: 633, dmg: 200, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 18 },
   dragon: { n: 'Dragon', pet: 1, hp: 6500, dmg: 620, cd: 1.1, range: 7.5, v: 15, look: 1, splash: 2, spd: 6.3, r: 1.2, ag: 10, h: 2.6, life: 18 },
   tourelle: { n: 'Tourelle', pet: 1, hp: 2000, dmg: 150, cd: .55, range: 8.5, v: 20, look: 12, spd: 0, r: .7, ag: 9.5, h: 1.7, life: 14 },
   // Armée du vainqueur
