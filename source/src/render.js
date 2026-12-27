@@ -1,3 +1,4 @@
+import { Pace } from './pace.js';
 import * as THREE from 'three';
 import { grid, COLS, ROWS, X0, Y0, T, MAP_ROWS, cellAt, inBush, ARENA } from './map.js';
 import { K, KN, CLS, TEAM, RANK_COL, LOOK, ROLL, rankOf } from './data.js';
@@ -14,16 +15,11 @@ export class Render {
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#2a1f45'); this.cam = new THREE.PerspectiveCamera(34, 2, 5, 70); this.look = new THREE.Vector3(); this.shake = 0;
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#8a7fb0', 2.3)); const sun = new THREE.DirectionalLight('#fff1d0', 1.7); sun.position.set(-5, 10, 6); this.scene.add(sun);
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true }); this.white = new THREE.MeshBasicMaterial({ color: '#fff' }); this.ghost = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .4 }); this.ice = new THREE.MeshLambertMaterial({ vertexColors: true, color: '#8fd4ff', emissive: '#1f5f9f' }); this.gold = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8a6a10' });
-    this.max = Math.min(window.devicePixelRatio || 1, 2); this.pr = this.max; this.ft = 16; this.slow = 0; this.fast = 0; this.objs = new Map(); this.shots = new Map(); this.fx = []; this.zo = new Map(); this.dmg = []; this.time = 0;
-    this.ground(); this.decor(); this.pools(); this.resize(); addEventListener('resize', () => this.resize());
+    this.pace = new Pace(window.devicePixelRatio || 1); this.objs = new Map(); this.shots = new Map(); this.fx = []; this.zo = new Map(); this.dmg = []; this.time = 0;
+    this.ground(); this.decor(); this.pools(); this.resize(); addEventListener('resize', () => { this.pace.calm(); this.resize(); });
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); const a = w / h; this.cam.aspect = a; this.dist = a > 1.9 ? 22 : a > 1.4 ? 24 : a > .9 ? 27 : 36; this.cam.updateProjectionMatrix();
-  }
-  // Qualité automatique : si le téléphone peine, l'image devient un peu moins fine, jamais saccadée.
-  pace(dt) {
-    this.ft += (dt * 1000 - this.ft) * .05; if (this.ft > 21) { this.slow += dt; this.fast = 0; } else if (this.ft < 17.6) { this.fast += dt; this.slow = 0; } else this.slow = this.fast = 0;
-    if (this.slow > 1.2 && this.pr > .8) { this.pr = Math.max(.8, this.pr - .25); this.slow = 0; this.cap = this.pr; this.resize(); } else if (this.fast > 15 && this.pr < Math.min(this.max, (this.cap || 9) + .001)) { this.pr = Math.min(this.max, this.pr + .25); this.fast = 0; this.resize(); }
+    const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.pace.pr); this.r.setSize(w, h, false); const a = w / h; this.cam.aspect = a; this.dist = a > 1.9 ? 22 : a > 1.4 ? 24 : a > .9 ? 27 : 36; this.cam.updateProjectionMatrix();
   }
   // ---------- terrain ----------
   ground() {
@@ -122,7 +118,7 @@ export class Render {
     if (rk >= 0) { this.put(this.bar, x - W / 2 - .14, y, z, .36, .36, 1, q, '#1b1330'); this.put(this.bar, x - W / 2 - .14, y, z, .24, .24, 1, q, RANK_COL[rk]); }
   }
   frame(V, me, seats, dt, aim) {
-    this.time += dt; this.teams = seats.map(s => s.team); this.pace(dt); const H = V.heroes[me]; if (!H) return; let f = H; if ((H.fl & 128 || H.dead > 0) && V.step === 4) f = V.heroes.find(h => h.id !== me && seats[h.id].team === seats[me].team && !(h.fl & 128)) || H;
+    this.time += dt; this.teams = seats.map(s => s.team); if (this.pace.step(dt)) this.resize(); const H = V.heroes[me]; if (!H) return; let f = H; if ((H.fl & 128 || H.dead > 0) && V.step === 4) f = V.heroes.find(h => h.id !== me && seats[h.id].team === seats[me].team && !(h.fl & 128)) || H;
     const jump = Math.hypot(this.look.x - f.x, this.look.z - f.y) > 12, l = jump ? 1 : Math.min(1, dt * 9); this.look.x += (f.x - this.look.x) * l; this.look.z += (f.y - this.look.z) * l;
     this.shake = Math.max(0, this.shake - dt * 1.8); const sh = this.shake * .35, D = this.dist; this.cam.position.set(this.look.x + (Math.random() - .5) * sh, D * .83, this.look.z + D * .56 + (Math.random() - .5) * sh); this.cam.lookAt(this.look.x, 0, this.look.z - .6); this.cam.updateMatrixWorld();
     for (const m of [this.shadow, this.rings, this.bar, this.parts, this.bullet, this.bulletIn]) m.count = 0;
@@ -165,7 +161,7 @@ export class Render {
   }
   // Petits portraits pour les menus : un héros dessiné une fois, puis gardé en image.
   portraits(n, team) {
-    const s = 160, r = this.r, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 20), out = [], c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = s; sc.add(new THREE.HemisphereLight('#fff', '#8a7fb0', 2.6)); const d = new THREE.DirectionalLight('#fff', 2); d.position.set(-2, 4, 5); sc.add(d); cam.position.set(0, 1.9, 4.6); cam.lookAt(0, 1.12, 0);
+    const s = 224, r = this.r, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 20), out = [], c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = s; sc.add(new THREE.HemisphereLight('#fff', '#8a7fb0', 2.6)); const d = new THREE.DirectionalLight('#fff', 2); d.position.set(-2, 4, 5); sc.add(d); cam.position.set(0, 1.9, 4.6); cam.lookAt(0, 1.12, 0);
     r.setPixelRatio(1); r.setSize(s, s, false);
     for (let i = 0; i < n; i++) { const g = new THREE.Group(), m = model(i, team); for (const k in m.parts) { const o = new THREE.Mesh(m.parts[k].geo, this.mat); o.position.set(...m.parts[k].p); g.add(o); } g.rotation.y = .35; g.scale.setScalar(.95); sc.add(g); sc.background = new THREE.Color(RANK_COL[rankOf(i)]); r.render(sc, cam); x.drawImage(r.domElement, 0, 0, s, s); out.push(c.toDataURL('image/jpeg', .85)); sc.remove(g); }
     this.resize(); return out;
