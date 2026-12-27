@@ -72,9 +72,9 @@ export const KN = Object.keys(K); KN.forEach((k, i) => { K[k].i = i; K[k].key = 
 
 // Quatre étapes, comme dans la version Mytho : farm, puis combat d'équipe dans l'arène.
 export const STAGES = [
-  { farm: 'Baby Jo en approche', battle: 'La Bataille de Baby Jo', focus: 0, q: [8, 1, 0, 0], respawn: 5, horse: 1 },
-  { farm: 'Testo en approche', battle: 'La Bataille des Hommes', focus: 1, q: [8, 4, 0, 0], respawn: 7, horse: 1.35 },
-  { farm: 'JawLine en approche', battle: 'La Bataille des Giga Chad', focus: 2, q: [8, 4, 2, 0], respawn: 9, horse: 1.8 },
+  { farm: 'Baby Jo en approche', battle: 'La Bataille de Baby Jo', focus: 0, q: [8, 4, 2, 1], respawn: 5, horse: 1 },
+  { farm: 'Testo en approche', battle: 'La Bataille des Hommes', focus: 1, q: [8, 4, 2, 1], respawn: 7, horse: 1.35 },
+  { farm: 'JawLine en approche', battle: 'La Bataille des Giga Chad', focus: 2, q: [8, 4, 2, 1], respawn: 9, horse: 1.8 },
   { farm: 'Poire au p\'tit déj', battle: 'La Guerre des Dieux', focus: 2, q: [8, 4, 2, 1], respawn: 11, horse: 2.6 },
 ];
 export const BOSS = { stage: 2, after: 5, bonus: .25, time: 120 }; // after : secondes de farm avant son arrivée ; time : durée du bonus, comptée quand on joue

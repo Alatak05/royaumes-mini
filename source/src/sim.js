@@ -377,7 +377,10 @@ export class Sim {
     const boss = this.step === P.FARM && [...this.units.values()].find(u => u.key === 'boss'); // Les bots y vont à la fin du farm, ou dès qu'un coéquipier l'attaque.
     if (boss && low > .5 && (this.left < 70 || boss.hp < boss.mhp * .35 || this.heroes.some(a => a !== h && a.team === h.team && !a.dead && dist(a, boss) < 9))) return void (B.goal = { u: boss });
     let best = null, bs = -1e9; const power = c.atk.dmg / c.atk.cd * this.mult(h);
-    for (const u of this.units.values()) if (u.team === 2 && u.key !== 'boss') { const k = K[u.key], time = u.hp / power; if (time > 24 + h.lvl) continue; const v = (k.extra ? 15 : XP[k.rk]) * (k.rk === STAGES[this.stage].focus ? 1.6 : 1) / (time + dist(h, u) / 4.5 + 1.2) + (B.goal?.u === u ? 3 : 0) - (Math.sign(u.y) !== (h.slot ? 1 : -1) ? .8 : 0) - (u.x * (h.team ? -1 : 1) > 8 ? 3 : 0); if (v > bs) { bs = v; best = u; } }
+    // Monstres trop forts pour ce bot : il ne les attaque pas, et rentre au château s'ils le poursuivent.
+    const tough = [...this.units.values()].filter(u => { const k = K[u.key]; return u.team === 2 && u.key !== 'boss' && !k.extra && k.dmg / k.cd * u.hp / power > h.mhp * .8; });
+    if (tough.some(u => u.tgt === h || u.tgt?.id === h.id)) return void (B.goal = { k: 'go', x: b0.x, y: 0 });
+    for (const u of this.units.values()) if (u.team === 2 && u.key !== 'boss') { const k = K[u.key], time = u.hp / power; if (time > 24 + h.lvl) continue; if (tough.includes(u)) continue; const v = (k.extra ? 15 : XP[k.rk]) * (k.rk === STAGES[this.stage].focus ? 1.6 : 1) / (time + dist(h, u) / 4.5 + 1.2) + (B.goal?.u === u ? 3 : 0) - (Math.sign(u.y) !== (h.slot ? 1 : -1) ? .8 : 0) - (u.x * (h.team ? -1 : 1) > 8 ? 3 : 0); if (v > bs) { bs = v; best = u; } }
     B.goal = best ? { u: best } : { k: 'go', x: b0.x * .3, y: h.slot ? 16 : -16 };
   }
 
