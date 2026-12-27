@@ -79,7 +79,7 @@ export const STAGES = [
 ];
 export const BOSS = { stage: 2, after: 5, bonus: .25, time: 120 }; // after : secondes de farm avant son arrivée ; time : durée du bonus, comptée quand on joue
 export const P = { COUNT: 0, FARM: 1, PREP: 2, INTRO: 3, FIGHT: 4, RESULT: 5, ASSAULT: 6, END: 7 };
-export const TIME = { COUNT: 4, FARM: 120, PREP: 12, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
+export const TIME = { COUNT: 4, FARM: 120, PREP: 5, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
 export const SHOP = [
   { n: 'Armes', d: '+8 % de dégâts pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'sword' },
   { n: 'Armures', d: '+8 % de vie pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'armor' },
