@@ -5,7 +5,7 @@ export const LV_MAX = 15, LV_UP = .05, UP_BONUS = .08;
 export const xpNeed = l => 130 + l * 85;
 export const XP = [30, 120, 270, 750], GOLD = [80, 160, 320, 800], XP_HERO = 120;
 
-// Treize héros. rk : rang, cost : prix en or, réglé sur le taux de victoire de la classe contre toutes les autres (4500 × (taux - 17 %), plus cher pour le rang S). Tout le monde commence avec le premier.
+// Quinze héros. rk : rang, cost : prix en or, réglé sur le taux de victoire de la classe contre toutes les autres (4500 × (taux - 17 %), plus cher pour le rang S). Tout le monde commence avec le premier.
 export const CLS = [
   { n: 'Chevalier', rk: 0, cost: 0, role: 'Solide, au contact', hp: 3500, spd: 5.7, r: .62, col: '#c9d3e0', atk: { n: 'Épée', d: 'Tranche les ennemis devant toi', k: 'melee', dmg: 320, cd: .62, range: 2.7, arc: 1.15 },
     s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 520, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 5, heal: .3 } },
@@ -33,6 +33,10 @@ export const CLS = [
     s: { n: 'Morsure', d: 'Bondit et mord les ennemis traversés', cd: 6, k: 'dash', dist: 6.5, dmg: 1000, stun: .3, steal: .4 }, u: { n: 'Nuit de sang', d: 'Aspire la vie de tous les ennemis proches', k: 'drain', r: 5.5, dmg: 1500, heal: .15 } },
   { n: 'Roi des Dômes', rk: 3, cost: 5000, role: 'La légende du royaume', hp: 5600, spd: 6, r: .68, col: '#ffd84f', atk: { n: 'Lames de lumière', d: 'Traversent tous les ennemis', k: 'shot', dmg: 620, cd: .55, range: 9.5, v: 22, look: 13, pierce: 1 },
     s: { n: 'Dôme royal', d: 'Un dôme divise par 2 les dégâts reçus par l\'équipe et brûle les ennemis', cd: 10, k: 'dome', r: 4.2, t: 4, dps: 500 }, u: { n: 'Jugement', d: 'Une épée tombe sur 8 ennemis proches', k: 'judge', r: 10, dmg: 2600, max: 8, wait: .7 } },
+  { n: 'Phénix', rk: 3, cost: 5000, role: 'Brûle tout et renaît de ses cendres', hp: 4500, spd: 6.2, r: .62, col: '#ff8a2a', atk: { n: 'Plumes de feu', d: '3 plumes brûlantes en éventail', k: 'shot', dmg: 260, cd: .6, range: 8.5, v: 19, look: 14, count: 3, fan: .17, unit: 'plume' },
+    s: { n: 'Plongeon ardent', d: 'S\'envole, s\'écrase et laisse le sol en feu', cd: 8, k: 'jump', range: 8.5, r: 3.4, dmg: 1200, stun: .4, burn: 3, dps: 420, t: 3 }, u: { n: 'Renaissance', d: 'Pendant 10 s, si tu meurs, tu renais dans une explosion', k: 'rebirth', r: 5, t: 10, dmg: 1800, back: .45, heal: .25 } },
+  { n: 'Maître du Temps', rk: 3, cost: 5000, role: 'Ralentit, revient en arrière, fige tout', hp: 4300, spd: 6, r: .6, col: '#5fe0c8', atk: { n: 'Sphère du temps', d: 'Explose et ralentit les ennemis', k: 'shot', dmg: 500, cd: .62, range: 9.5, v: 18, look: 15, splash: 1.7, slow: 1 },
+    s: { n: 'Retour en arrière', d: 'Te ramène où tu étais il y a 3 s, avec ta vie d\'alors, et frappe aux deux endroits', cd: 9, k: 'rewind', r: 3.2, dmg: 900 }, u: { n: 'Arrêt du temps', d: 'Fige tous les ennemis autour de toi', k: 'nova', r: 7.5, dmg: 1000, stun: 2, look: 8 } },
 ];
 // Roulade, la même pour tous : courte, et intouchable pendant qu'elle dure.
 export const ROLL = { cd: 3, v: 15, t: .3 };
@@ -87,4 +91,4 @@ export const SHOP = [
   { n: 'Cheval de bois', d: 'Attaque le Cœur ennemi', cost: [1200, 1600, 2100, 2700, 3400], ic: 'horse' },
 ];
 // Apparence des tirs : couleur, taille, allongement.
-export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3], ['#4a4560', .4, 1], ['#fff3a8', .3, 2.8]];
+export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3], ['#4a4560', .4, 1], ['#fff3a8', .3, 2.8], ['#ff8a2a', .24, 2.6], ['#5fe0c8', .4, 1.1]];
