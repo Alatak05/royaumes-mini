@@ -186,11 +186,11 @@ export class Sim {
       for (const u of [...this.units.values()]) if (this.foe(h, u) && dist(h, u) < rg + u.r && (dist(h, u) < u.r + .8 || Math.abs(wrap(Math.atan2(u.y - h.y, u.x - h.x) - m.a)) < a.arc)) { const n = this.hurt(u, a.dmg * mul, h); if (a.steal) this.heal(h, n * a.steal, 1); }
     } else this.shoot(h, a, m.a, a.dmg * mul);
   }
-  shoot(src, s, a, dmg) {
+  shoot(src, s, a, dmg, home = null) {
     const n = s.count || 1;
     for (let i = 0; i < n; i++) {
-      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set() };
-      this.shots.push(sh); this.ev('s', sh.id, +sh.x.toFixed(1), +sh.y.toFixed(1), +b.toFixed(3), sh.v, sh.left, sh.look, isHero(src) ? src.id : -1);
+      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set(), home, tp: home?.tp }; if (home) sh.left = 60;
+      this.shots.push(sh); this.ev('s', sh.id, +sh.x.toFixed(1), +sh.y.toFixed(1), +b.toFixed(3), sh.v, sh.left, sh.look, isHero(src) ? src.id : -1, home ? home.id : -1);
     }
   }
   // slot 1 : sort, slot 2 : super. (ax, ay) : visée, longueur 0 à 1 ; rien : visée automatique.
@@ -256,6 +256,11 @@ export class Sim {
     this.push(); this.gone = this.gone.filter(g => this.t - g[1] < 1.2);
   }
   fly(s, dt) {
+    if (s.home) { // Tir guidé : il attend la fin d'une roulade s'il le faut, et ne s'arrête que si la cible meurt ou est téléportée.
+      const u = s.home, d = Math.hypot(u.x - s.x, u.y - s.y), q = s.v * dt; s.left -= q; if (s.left <= 0 || !this.units.has(u.id) || u.hp <= 0 || u.dead || u.out || u.tp !== s.tp) { this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), 0); return true; }
+      if (d <= q + u.r + s.r) { s.x = u.x; s.y = u.y; if (!this.hittable(u)) return; this.hurt(u, s.dmg, s.src); this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), 0); return true; }
+      s.x += (u.x - s.x) / d * q; s.y += (u.y - s.y) / d * q; return;
+    }
     const d = s.v * dt; let n = Math.ceil(d / .5);
     while (n--) {
       const q = d / Math.ceil(d / .5); s.x += s.dx * q; s.y += s.dy * q; s.left -= q; const v = cellAt(s.x, s.y); let end = s.left <= 0 || v === 1 || v === 9;
@@ -314,6 +319,7 @@ export class Sim {
     if (u.life) { u.life -= dt; if (u.life <= 0) return this.drop(u); }
     if (u.stun > 0) return;
     if (u.act) { u.act.t -= dt; if (u.act.go) { const a = u.act; for (let i = 0; i < 2; i++) { u.x += Math.cos(a.a) * 15 * dt / 2; u.y += Math.sin(a.a) * 15 * dt / 2; collide(u, Math.min(u.r, .9)); } for (const e of [...this.units.values()]) if (this.foe(u, e) && !a.hit.has(e.id) && dist(u, e) < u.r + e.r + .3) { a.hit.add(e.id); this.hurt(e, a.dmg, u); this.stun(e, .35); } } if (u.act.t <= 0) { const f = u.act.f; u.act = null; f?.(); } return; }
+    if (u.key === 'coeur') return this.tower(u, k);
     u.think -= dt;
     if (u.think <= 0) { u.think = .25 + R() * .1; this.retarget(u, k); }
     const t = u.tgt;
@@ -334,18 +340,24 @@ export class Sim {
     else { if (Math.hypot(u.x - u.wx, u.y - u.wy) > .5) this.walk(u, u.wx, u.wy, k.spd * .4, dt); else if (R() < dt * .35) { const w = this.free(u.hx + (R() - .5) * 6, u.hy + (R() - .5) * 6); u.wx = w.x; u.wy = w.y; } }
     if (this.t - u.hurt > 5 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * .12 * dt);
   }
+  // Le Cœur tire sur tout ennemi entré dans sa zone, même invisible ou derrière un mur, et son tir suit la cible.
+  tower(u, k) {
+    const inside = e => this.units.has(e.id) && this.foe(u, e) && !(e.team === 2 && e.own < 0) && dist(u, e) - e.r < k.range;
+    if (!u.tgt || !inside(u.tgt)) { let b = null, bd = 1e9; for (const e of this.units.values()) if (inside(e)) { const d = dist(u, e) - e.r - (e.key === 'cheval' ? 2 : 0); if (d < bd) { bd = d; b = e; } } u.tgt = b; }
+    if (u.tgt) this.swing(u, k, u.tgt);
+  }
   retarget(u, k) {
     const wild = u.team === 2, t = u.tgt;
     if (t && (!this.units.has(t.id) || !this.foe(u, t) || this.hidden(t, u) || dist(u, t) > (k.ag || 8) + 6 || (wild && Math.hypot(u.x - u.hx, u.y - u.hy) > 15))) { u.tgt = null; if (wild && Math.hypot(u.x - u.hx, u.y - u.hy) > 15) { u.think = 2; return; } }
     if (u.own >= 0 && k.spd) { const h = this.heroes[u.own]; if (dist(u, h) > 13) { u.tgt = null; if (dist(u, h) > 22) Object.assign(u, this.free(h.x + R() - .5, h.y + R() - .5)); return; } }
     if (u.tgt && R() < .7) return;
     let b = null, bd = k.ag; for (const e of this.units.values()) if (this.foe(u, e) && !this.hidden(e, u)) {
-      if (e.team === 2 && u.own < 0) continue; if (wild && e.own < 0 && !isHero(e)) continue; const d = dist(u, e) - e.r - (u.key === 'coeur' && e.key === 'cheval' ? -2 : 0); if (d < bd) { bd = d; b = e; }
+      if (e.team === 2 && u.own < 0) continue; if (wild && e.own < 0 && !isHero(e)) continue; const d = dist(u, e) - e.r; if (d < bd) { bd = d; b = e; }
     } u.tgt = b || u.tgt;
   }
   swing(u, k, t) {
     if (u.cd > 0) return; u.cd = k.cd * (u.slow > 0 ? 1.4 : 1); u.an = (u.an + 1) % 100; u.ang = Math.atan2(t.y - u.y, t.x - u.x); u.lastFire = this.t;
-    u.act = { t: k.range ? .18 : .22, f: () => { const mul = u.mul; if (k.range) { this.shoot(u, k, Math.atan2(t.y - u.y, t.x - u.x), k.dmg * mul); } else if (this.units.has(t.id) && dist(u, t) < k.reach + u.r + t.r + .7) this.hurt(t, k.dmg * mul, u); } };
+    u.act = { t: k.range ? .18 : .22, f: () => { const mul = u.mul; if (k.range) { this.shoot(u, k, Math.atan2(t.y - u.y, t.x - u.x), k.dmg * mul, u.key === 'coeur' ? t : null); } else if (this.units.has(t.id) && dist(u, t) < k.reach + u.r + t.r + .7) this.hurt(t, k.dmg * mul, u); } };
   }
   special(u, s, t) {
     u.alt = !u.alt; const a = Math.atan2(t.y - u.y, t.x - u.x); u.sp = s.cd; u.ang = a; u.lastFire = this.t; u.an = (u.an + 1) % 100; const X = +u.x.toFixed(1), Y = +u.y.toFixed(1);
