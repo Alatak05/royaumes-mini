@@ -15,6 +15,7 @@ function snd(f, t, type = 'square', v = .05, to = f, key = type + f) { if (!ac |
 const tune = (l, d = .11) => l.forEach((f, i) => setTimeout(() => snd(f, .22, 'triangle', .12, f, 't' + i), i * d * 1000));
 addEventListener('pointerdown', wakeAudio, true);
 
+const HOLE = CLS.find(c => c.u.k === 'hole').u.pull;
 // ---------- une partie ----------
 class Game {
   constructor(seats, o) {
@@ -78,9 +79,10 @@ class Game {
   move(dt) {
     const h = this.view.heroes[this.me], m = this.my; if (!h) return; const c = CLS[h.cls], st = this.view.step;
     if (h.tp !== m.tp) { m.tp = h.tp; m.x = h.tx; m.y = h.ty; m.dash = null; m.ang = h.ang; }
-    const can = !(h.dead > 0 || h.fl & 1 || h.fl & 128) && st !== P.INTRO && st !== P.RESULT && st !== P.END; h.air = 0; m.stop = !can; m.cdR = Math.max(0, (m.cdR || 0) - dt);
+    const can = !(h.dead > 0 || h.fl & 1 || h.fl & 128 || h.fl & 32768) && st !== P.INTRO && st !== P.RESULT && st !== P.END; h.air = 0; m.stop = !can; m.cdR = Math.max(0, (m.cdR || 0) - dt);
     if (m.dash) { const d = m.dash; d.t -= dt; for (let i = 0; i < 3; i++) { m.x += Math.cos(d.a) * d.v * dt / 3; m.y += Math.sin(d.a) * d.v * dt / 3; if (!d.jump) collide(m, .5); } if (d.jump) h.air = Math.sin(Math.max(0, 1 - d.t / d.T) * Math.PI) * 2.6; if (d.t <= 0) { m.dash = null; for (let i = 0; i < 6 && (i === 0 || solid(cellAt(m.x, m.y))); i++) collide(m, .55); } }
     else if (can && (pad.mx || pad.my)) { const v = c.spd * (h.fl & 2 ? .6 : 1) * (h.fl & 4096 ? 1.25 : 1) * dt; m.x += pad.mx * v; m.y += pad.my * v; collide(m, .5); m.ang = Math.atan2(pad.my, pad.mx); }
+    for (const z of this.view.zones) if (z[1] === 10 && z[5] !== this.seats[this.me].team && can && !m.dash && !(h.fl & 32)) { const dx = z[2] - m.x, dy = z[3] - m.y, d = Math.hypot(dx, dy); if (d < z[4] && d > .4) { m.x += dx / d * HOLE * dt; m.y += dy / d * HOLE * dt; collide(m, .5); } } // trou noir ennemi
     if (st === P.PREP || st === P.COUNT) { const b = this.seats[this.me].team ? HEART_X - 5 : 5 - HEART_X; m.x = Math.max(b - 7, Math.min(b + 7, m.x)); m.y = Math.max(-7, Math.min(7, m.y)); }
     h.moving = can && !!(pad.mx || pad.my || m.dash); h.x = m.x; h.y = m.y; if (!this.host) { if (m.fire > now()) h.ang = m.fireA; else h.ang = m.ang; } else { if (h.pan !== h.an) { h.pan = h.an; m.fire = now() + .35; m.ang = this.sim.heroes[this.me].ang; } if (!(m.fire > now())) h.ang = m.ang; }
     // Le temps que l'hôte confirme, un sort lancé reste affiché comme utilisé.
@@ -150,7 +152,8 @@ function events() {
 }
 function paint() {
   const V = G.view, h = V.heroes[G.me]; if (!h) return; const c = CLS[h.cls], s = G.seats[G.me], T = V.g[s.team], st = V.step;
-  set('pic', h.cls, v => { $('mePic').src = pics[s.team][v]; $('hud').style.setProperty('--team', TEAM[s.team]); $('mePic').style.borderColor = RANK_COL[rankOf(v)]; $('meName').textContent = c.n; ['bA', 'bS', 'bU'].forEach((b, i) => $(b).querySelector('svg').innerHTML = ICON[ICONS[v][i]]); });
+  set('pic', h.cls, v => { $('mePic').src = pics[s.team][v]; $('hud').style.setProperty('--team', TEAM[s.team]); $('mePic').style.borderColor = RANK_COL[rankOf(v)]; ['bA', 'bS', 'bU'].forEach((b, i) => $(b).querySelector('svg').innerHTML = ICON[ICONS[v][i]]); });
+  set('nom', c.n + (h.souls ? ` · ${h.souls} âme${h.souls > 1 ? 's' : ''}` : ''), v => $('meName').textContent = v);
   set('xp', h.lvl + '|' + h.xp, () => { $('xp').firstElementChild.style.width = h.xp + '%'; $('xp').lastElementChild.textContent = h.lvl >= LV_MAX ? 'Niveau max' : 'Niveau ' + h.lvl; }); set('gold', h.purse, v => $('purse').querySelector('b').textContent = v);
   for (const t of [0, 1]) { const H = V.units.get(4 + t), f = H ? Math.ceil(H.hp / H.mhp * 100) : 0; set('h' + t, f + '|' + V.g[t][0], () => { const e = document.querySelector('.h' + t); e.firstElementChild.style.width = f + '%'; e.lastElementChild.textContent = f + ' %' + (V.g[t][0] ? ' · ' + '★'.repeat(V.g[t][0]) : ''); }); }
   set('clk', mmss(V.left), v => { $('clock').firstElementChild.textContent = v; $('clock').classList.toggle('hurry', V.left < 10); }); set('stg', V.stage + '|' + st, () => $('clock').lastElementChild.textContent = ['Prêts ?', `Farm ${V.stage + 1}/4`, 'Préparation', 'Combat 2v2', 'Combat 2v2', 'Combat 2v2', 'Assaut final', 'Fin'][st]);
@@ -241,6 +244,7 @@ const clearHash = () => { sess.set('rddRoom', ''); try { history.replaceState(nu
 const secs = v => String(v).replace('.', ',') + ' s';
 function facts(s, mul, slot) {
   const o = []; if (s.dmg) o.push(Math.round(s.dmg * mul) + ' dégâts' + (s.count ? ' par ' + (s.unit || 'flèche') : s.bombs ? ' par bombe' : '')); if (s.back) o.push('renaît avec ' + Math.round(s.back * 100) + ' % de la vie'); if (s.dps) o.push(Math.round(s.dps * mul) + ' dégâts par seconde pendant ' + secs(s.t));
+  if (s.combo) o.push('lame de vent : ' + Math.round(s.combo.dmg * mul)); if (s.hits) o.push(s.hits + ' coups');
   if (s.heal) o.push('soin de ' + Math.round(s.heal * 100) + ' % de la vie' + (s.k === 'drain' ? ' par ennemi touché' : '')); if (s.steal) o.push('rend ' + Math.round(s.steal * 100) + ' % des dégâts en vie'); if (s.stun) o.push('étourdit ' + secs(s.stun)); o.push(slot === 0 ? 'toutes les ' + secs(s.cd) : slot === 1 ? 'recharge : ' + secs(s.cd) : 'se charge en touchant les ennemis'); const t = o.join(' · '); return t[0].toUpperCase() + t.slice(1);
 }
 let sheetI = 0, atCastle = false;
@@ -260,7 +264,7 @@ function loop() {
   if (room && tick) { if (t - beatT > 1) { say(); if (G?.host && !G.over && !G.solo) for (const p of everyone()) if (p !== me && !G.seats.some(q => q.pid === p.id)) newcomer(p.id); } for (const [id, p] of peers) if (t - p.seen > 8) { peers.delete(id); paintLobby(); } }
   if (G?.host && G.over && !G.solo && t - G.overT < 6) G.broadcast(t); // un invité en retard voit quand même la fin
   if (!G || $('hud').hidden) return; G.tick(dt); if (!G) return; const V = G.view, h = V.heroes[G.me]; if (!h) return; events(); let aim = null;
-  if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : 1 }; } }
+  if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind', 'parry', 'blink', 'reap'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage', 'portal', 'hole'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : s.k === 'hook' ? 3.4 : 1 }; } }
   R.frame(V, G.me, G.seats, dt, aim); if (tick) { paint(); minimap(); } if (V.step === P.END && !G.over) { doneId = G.id; finish(); }
 }
 (async () => {

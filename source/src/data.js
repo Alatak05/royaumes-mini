@@ -5,7 +5,7 @@ export const LV_MAX = 15, LV_UP = .05, UP_BONUS = .08;
 export const xpNeed = l => 130 + l * 85;
 export const XP = [30, 120, 270, 750], GOLD = [80, 160, 320, 800], XP_HERO = 120;
 
-// Quinze héros. rk : rang, cost : prix en or, réglé sur le taux de victoire de la classe contre toutes les autres (4500 × (taux - 17 %), plus cher pour le rang S). Tout le monde commence avec le premier.
+// Dix-huit héros. rk : rang, cost : prix en or, réglé sur le taux de victoire de la classe contre toutes les autres (4500 × (taux - 17 %), plus cher pour le rang S). Tout le monde commence avec le premier.
 export const CLS = [
   { n: 'Chevalier', rk: 0, cost: 0, role: 'Solide, au contact', hp: 3500, spd: 5.7, r: .62, col: '#c9d3e0', atk: { n: 'Épée', d: 'Tranche les ennemis devant toi', k: 'melee', dmg: 320, cd: .62, range: 2.7, arc: 1.15 },
     s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 520, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 5, heal: .3 } },
@@ -37,6 +37,12 @@ export const CLS = [
     s: { n: 'Plongeon ardent', d: 'S\'envole, s\'écrase et laisse le sol en feu', cd: 8, k: 'jump', range: 8.5, r: 3.4, dmg: 1200, stun: .4, burn: 3, dps: 420, t: 3 }, u: { n: 'Renaissance', d: 'Pendant 10 s, si tu meurs, tu renais dans une explosion', k: 'rebirth', r: 5, t: 10, dmg: 1300, back: .35, heal: .25 } },
   { n: 'Maître du Temps', rk: 3, cost: 5000, role: 'Ralentit, revient en arrière, fige tout', hp: 4300, spd: 6, r: .6, col: '#5fe0c8', atk: { n: 'Sphère du temps', d: 'Explose et ralentit les ennemis', k: 'shot', dmg: 500, cd: .62, range: 9.5, v: 18, look: 15, splash: 1.7, slow: 1 },
     s: { n: 'Retour en arrière', d: 'Te ramène où tu étais il y a 3 s, avec ta vie d\'alors, et frappe aux deux endroits', cd: 9, k: 'rewind', r: 3.2, dmg: 900 }, u: { n: 'Arrêt du temps', d: 'Fige tous les ennemis autour de toi', k: 'nova', r: 7.5, dmg: 1000, stun: 2, look: 8 } },
+  { n: 'Samouraï Céleste', rk: 3, cost: 5000, role: 'Rapide, pare et foudroie', hp: 5900, spd: 6.6, r: .6, col: '#d6fbff', atk: { n: 'Danse du sabre', d: 'Le 3e coup d\'affilée lance une lame de vent', k: 'melee', dmg: 580, cd: .42, range: 2.9, arc: 1.15, combo: { dmg: 780, range: 8, v: 21, look: 16, pierce: 1, r: .7 } },
+    s: { n: 'Parade', d: 'Aucun dégât pendant 1 s, et chaque coup reçu est renvoyé', cd: 8, k: 'parry', t: 1, refl: 1 }, u: { n: 'Six éclairs', d: 'Frappe 6 fois d\'un ennemi à l\'autre, intouchable', k: 'blink', r: 9, dmg: 950, hits: 6, gap: .22 } },
+  { n: 'Faucheur d\'Âmes', rk: 3, cost: 5000, role: 'Plus il tue, plus il est fort', hp: 6900, spd: 6, r: .64, col: '#3dffc0', atk: { n: 'Grande faux', d: 'Chaque ennemi tué donne +4 % de dégâts, jusqu\'à +40 %. Perdu si tu meurs', k: 'melee', dmg: 800, cd: .66, range: 3.4, arc: 1.5, soul: .04 },
+    s: { n: 'Chaînes', d: 'Attire vers toi les ennemis visés', cd: 8, k: 'hook', range: 8.5, arc: .42, max: 3, dmg: 950, stun: .5 }, u: { n: 'Moisson', d: 'Frappe autour de toi et achève ceux qui passent sous 30 % de vie', k: 'reap', r: 6, dmg: 1700, exec: .3 } },
+  { n: 'Seigneur du Vide', rk: 3, cost: 5000, role: 'Portails et trou noir', hp: 5400, spd: 6, r: .6, col: '#9b5cff', atk: { n: 'Orbe du vide', d: 'Traverse tous les ennemis', k: 'shot', dmg: 720, cd: .62, range: 9.5, v: 17, look: 17, pierce: 1, r: .5 },
+    s: { n: 'Portails', d: 'Ouvre 2 portails pour ton équipe pendant 6 s. Les deux explosent et étourdissent en s\'ouvrant', cd: 9, k: 'portal', range: 9.5, r: 3.2, stun: .8, dmg: 1000, t: 6 }, u: { n: 'Trou noir', d: 'Aspire les ennemis, puis explose', k: 'hole', range: 9, r: 5.5, t: 2.2, dps: 450, dmg: 2700, stun: .5, pull: 3.2 } },
 ];
 // Roulade, la même pour tous : courte, et intouchable pendant qu'elle dure.
 export const ROLL = { cd: 3, v: 15, t: .3 };
@@ -93,4 +99,4 @@ export const SHOP = [
   { n: 'Cheval de bois', d: 'Attaque le Cœur ennemi', cost: [1200, 1600, 2100, 2700, 3400], ic: 'horse' },
 ];
 // Apparence des tirs : couleur, taille, allongement.
-export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3], ['#4a4560', .4, 1], ['#fff3a8', .3, 2.8], ['#ff8a2a', .24, 2.6], ['#5fe0c8', .4, 1.1]];
+export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3], ['#4a4560', .4, 1], ['#fff3a8', .3, 2.8], ['#ff8a2a', .24, 2.6], ['#5fe0c8', .4, 1.1], ['#d6fbff', .55, .7], ['#8a3dff', .5, 1.1]];

@@ -11,9 +11,9 @@ export class View {
     if (gap < 1) this.every += (gap - this.every) * .1; const late = Math.min(.4, Math.max(0, this.off - o)); this.late = late > this.late ? this.late + (late - this.late) * .5 : this.late + (late - this.late) * .02;
     this.p = s.p; this.left = s.p[2]; this.g = s.g; this.zones = s.z;
     s.h.forEach((a, i) => {
-      const h = this.heroes[i] ||= { id: i, q: [] }, [cls, lvl, xp, hp, mhp, x, y, ang, an, cdS, sup, fl, dead, tp, k, d, dmgOut, gold, has, purse] = a;
+      const h = this.heroes[i] ||= { id: i, q: [] }, [cls, lvl, xp, hp, mhp, x, y, ang, an, cdS, sup, fl, dead, tp, k, d, dmgOut, gold, has, purse, souls] = a;
       if (h.tp !== undefined && h.tp !== tp) h.q = [];
-      Object.assign(h, { cls, lvl, xp, hp, mhp, an, cdS: cdS / 10, sup, fl, dead: dead / 10, tp, k, d, dmgOut, gold, has, purse, tx: x / 50, ty: y / 50 }); this.sample(h, s.t, x / 50, y / 50, ang / 50, gap);
+      Object.assign(h, { cls, lvl, xp, hp, mhp, an, cdS: cdS / 10, sup, fl, dead: dead / 10, tp, k, d, dmgOut, gold, has, purse, souls, tx: x / 50, ty: y / 50 }); this.sample(h, s.t, x / 50, y / 50, ang / 50, gap);
     });
     for (const id of s.x) this.units.delete(id);
     const seen = s.F ? new Set() : null;

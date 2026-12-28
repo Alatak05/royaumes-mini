@@ -1,5 +1,5 @@
-// Un invité essaie les 15 classes, recharge sa page, puis deux hôtes se croisent : la partie doit rester une seule.
-import { chromium } from 'playwright-core'; import { spawn } from 'child_process';
+// Un invité essaie toutes les classes, recharge sa page, puis deux hôtes se croisent : la partie doit rester une seule.
+import { chromium } from 'playwright-core'; import { spawn } from 'child_process'; import { CLS } from '../src/data.js'; const N = CLS.length;
 const srv = spawn('node', ['tests/relay.mjs'], { stdio: 'inherit' }), quit = c => { srv.kill(); process.exit(c); }, sleep = ms => new Promise(r => setTimeout(r, ms)), errs = []; process.on('unhandledRejection', e => { console.log(String(e).slice(0, 600)); quit(1); }); await sleep(1200);
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), url = 'http://localhost:8000/?relay=ws://localhost:9001,ws://localhost:9002', ok = (n, v, x = '') => console.log(v ? 'OK   ' : 'RATE ', n, x);
 const open = async () => { const p = await (await b.newContext({ viewport: { width: 640, height: 300 }, hasTouch: true })).newPage(); p.on('pageerror', e => errs.push(e.stack.slice(0, 300))); await p.addInitScript(() => { const s = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (d) { setTimeout(() => { try { s.call(this, d); } catch {} }, 50 + Math.random() * 20); }; }); return p; };
@@ -8,13 +8,13 @@ const A = await open(), B = await open(), C = await open(); await A.goto(url); a
 for (const p of [B, C]) { await p.goto(url + '#' + code); await ready(p); await p.click('#join'); await p.waitForFunction(() => /lance la/.test(document.querySelector('#status').textContent), null, { timeout: 20000 }); }
 await sleep(500); await A.click('#start'); await Promise.all([A, B, C].map(live)); await sleep(4800);
 const id = await B.evaluate(() => __g.G.me); await A.evaluate(() => { const S = __g.G.sim; S.step = 1; S.left = 119; S.bot = () => {}; for (const h of S.heroes) h.gold = 1e6; }); const bad = [];
-for (let c = 1; c < 15; c++) {
+for (let c = 1; c < N; c++) {
   await B.evaluate(c => __g.G.order(4, c), c); await B.waitForFunction(c => __g.G.view.heroes[__g.G.me].cls === c, c, { timeout: 4000 }).catch(() => bad.push('achat ' + c));
   await A.evaluate(([id, S = __g.G.sim]) => { const h = S.heroes[id]; h.cdS = 0; h.sup = 100; h.hp = h.mhp; h.d0 = h.dmgOut; let u = [...S.units.values()].find(u => u.cible); if (!u) { u = S.mk('arbre', 2, 0, 0); u.cible = 1; } u.mhp = u.hp = 1e6; u.x = h.x + 2.5; u.y = h.y; u.stun = 99; }, [id]); await sleep(350);
   await B.evaluate(() => { __g.pad.fire = true; }); await sleep(700); await B.evaluate(() => { __g.pad.fire = false; __g.G.cast(1, 0, 0); }); await sleep(900);
   await B.evaluate(() => __g.G.cast(2, 0, 0)); await sleep(700); const r = await A.evaluate(id => { const h = __g.G.sim.heroes[id]; return [h.dmgOut - h.d0, h.cdS, h.sup]; }, id); if (r[0] <= 0 || r[1] <= 0 || r[2] > 75) bad.push(c + ':' + r.map(v => v | 0)); await A.evaluate(id => __g.G.sim.home(__g.G.sim.heroes[id]), id); await sleep(150);
 }
-ok('les 14 classes achetées, attaque, sort et super', !bad.length, bad.join(' ')); await sleep(1500); ok('aucun tir fantôme', await B.evaluate(() => [...__g.R.shots.keys()].filter(k => String(k)[0] === 'p').length === 0));
-await B.reload(); await ready(B); ok('page rechargée : retour seul dans la partie', await live(B).then(() => true, () => false)); ok('même place, même classe', await B.evaluate(id => __g.G.me === id && __g.G.view.heroes[id].cls === 14, id));
+ok('toutes les classes achetées, attaque, sort et super', !bad.length, bad.join(' ')); await sleep(1500); ok('aucun tir fantôme', await B.evaluate(() => [...__g.R.shots.keys()].filter(k => String(k)[0] === 'p').length === 0));
+await B.reload(); await ready(B); ok('page rechargée : retour seul dans la partie', await live(B).then(() => true, () => false)); ok('même place, même classe', await B.evaluate(([id, n]) => __g.G.me === id && __g.G.view.heroes[id].cls === n - 1, [id, N]));
 await Promise.all([B, C].map(p => p.evaluate(() => { __g.G.hostId = 'zzzzzzzz'; __g.G.heard = -99; __g.G.takeOver(performance.now() / 1000); if (!__g.G.host) { for (const q of __g.peers.values()) q.seen = -9; __g.G.takeOver(performance.now() / 1000); } }))); await sleep(4000);
 const h = await Promise.all([A, B, C].map(p => p.evaluate(() => [__g.G.host, __g.G.hostId, __g.G.ep]))); ok('deux hôtes à la fois : un seul reste', h.filter(x => x[0]).length === 1 && new Set(h.map(x => x[1])).size === 1, JSON.stringify(h)); console.log('ERREURS', errs); await b.close(); quit(0);
