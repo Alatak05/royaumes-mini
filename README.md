@@ -4,7 +4,7 @@ Jeu mobile en 2 contre 2, dans le navigateur. Quatre étapes : 2 min de farm, pu
 
 Le site publié est à la racine. Le code est dans `source/` ; les chemins ci-dessous partent de là.
 
-- `src/data.js` : tous les chiffres (héros, prix, monstres, durées) ; `node tests/puissance.mjs` mesure la force de chaque classe
+- `src/data.js` : tous les chiffres (héros, prix, monstres, durées) ; `node tests/equilibre.mjs` mesure la force de chaque classe dans son rang et contre les autres rangs
 - `src/map.js` : la carte, dessinée en texte, et les déplacements
 - `src/sim.js` : les règles et les bots, sans affichage
 - `src/models.js`, `src/render.js` : personnages et affichage 3D (three.js)
