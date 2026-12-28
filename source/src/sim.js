@@ -118,7 +118,8 @@ export class Sim {
     const clean = () => { for (const u of [...this.units.values()]) if (u.own >= 0) this.drop(u); this.zones = []; };
     if (step === P.FARM) this.say('farm', this.stage);
     if (step === P.PREP) { clean(); for (const u of [...this.units.values()]) if (u.key && K[u.key].army && u.team < 2 && u.key !== 'coeur') this.drop(u); for (const h of this.heroes) this.home(h); this.say('prep', this.stage); }
-    if (step === P.INTRO) { clean(); for (const h of this.heroes) { h.dead = h.out = 0; h.cdS = h.cdA = 0; this.cure(h); h.hp = h.mhp; this.warp(h, ARENA.x + (h.team ? 12 : -12), ARENA.y + (h.slot ? 3 : -3)); h.ang = h.team ? Math.PI : 0; } this.winner = -1; this.say('battle', this.stage); }
+    if (step === P.INTRO) { clean(); for (const h of this.heroes) { h.dead = h.out = 0; this.cure(h); h.hp = h.mhp; this.warp(h, ARENA.x + (h.team ? 12 : -12), ARENA.y + (h.slot ? 3 : -3)); h.ang = h.team ? Math.PI : 0; } this.winner = -1; this.say('battle', this.stage); }
+    if (step === P.INTRO || step === P.FIGHT) for (const h of this.heroes) { h.cdS = h.cdA = h.cdR = h.sup = 0; } // combat à égalité : sort et roulade prêts, super à 0 %
     if (step === P.FIGHT) this.say('fight');
     if (step === P.RESULT) { if (this.winner >= 0) this.teams[this.winner].wins++; this.say('won', this.winner); }
     if (step === P.ASSAULT) { this.say('assault'); this.waveT = 0; }

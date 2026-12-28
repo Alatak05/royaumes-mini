@@ -78,6 +78,7 @@ class Game {
   // ---------- mon héros, déplacé tout de suite sur mon téléphone ----------
   move(dt) {
     const h = this.view.heroes[this.me], m = this.my; if (!h) return; const c = CLS[h.cls], st = this.view.step;
+    if (st === P.INTRO) { m.cdR = m.cdA = 0; m.lock = {}; m.want = null; }
     if (h.tp !== m.tp) { m.tp = h.tp; m.x = h.tx; m.y = h.ty; m.dash = null; m.ang = h.ang; }
     const can = !(h.dead > 0 || h.fl & 1 || h.fl & 128 || h.fl & 32768) && st !== P.INTRO && st !== P.RESULT && st !== P.END; h.air = 0; m.stop = !can; m.cdR = Math.max(0, (m.cdR || 0) - dt);
     if (m.dash) { const d = m.dash; d.t -= dt; for (let i = 0; i < 3; i++) { m.x += Math.cos(d.a) * d.v * dt / 3; m.y += Math.sin(d.a) * d.v * dt / 3; if (!d.jump) collide(m, .5); } if (d.jump) h.air = Math.sin(Math.max(0, 1 - d.t / d.T) * Math.PI) * 2.6; if (d.t <= 0) { m.dash = null; for (let i = 0; i < 6 && (i === 0 || solid(cellAt(m.x, m.y))); i++) collide(m, .55); } }
