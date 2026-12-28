@@ -70,7 +70,7 @@ export const K = {
   cheval: { n: 'Cheval de bois', army: 1, walls: 1, hp: 12500, dmg: 1000, cd: 1.8, reach: 1.9, spd: 2.4, r: 1.4, ag: 0, h: 3.6 },
   // Le boss : un seul par partie, au centre, dès le farm qui suit la deuxième bataille. Il reste jusqu'à sa mort.
   boss: { n: 'Le Colosse', b: 2, rk: 3, extra: 1, hp: 60000, dmg: 620, cd: 1.5, reach: 2.6, spd: 3.4, r: 2.1, ag: 11, h: 5.2, sp: { k: 'slam', cd: 5, dmg: 950, rad: 5.5, w: 1 }, sp2: { k: 'charge', cd: 5, dmg: 900, dist: 12, w: .9 } },
-  coeur: { n: 'Cœur', hp: 22000, dmg: 260, cd: .6, range: 9, v: 18, look: 7, spd: 0, r: 1.5, ag: 9, h: 3.2 },
+  coeur: { n: 'Cœur', hp: 22000, dmg: 520, cd: .6, range: 9, v: 18, look: 7, spd: 0, r: 1.5, ag: 9, h: 3.2 },
 };
 export const KN = Object.keys(K); KN.forEach((k, i) => { K[k].i = i; K[k].key = k; });
 
