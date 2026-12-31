@@ -1,5 +1,6 @@
 // La partie : tout est décidé ici, sur un seul téléphone (l'hôte). Aucun affichage, donc testable sous Node.
 import { cellAt, solid, inBush, biomeOf, collide, steer, clearShot, ARENA, HEART_X, X0, Y0, T, COLS, MAP_ROWS, grid } from './map.js';
+import { autoAim, timing } from './aim.js';
 import { CLS, K, KN, STAGES, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, BOSS, ARENA_DMG, rankOf } from './data.js';
 
 const R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -69,7 +70,9 @@ export class Sim {
     n = Math.max(1, Math.round(n)); const real = Math.min(n, u.hp); u.hp -= n; u.hurt = this.t;
     const h = src ? isHero(src) ? src : src.own >= 0 ? this.heroes[src.own] : null : null;
     if (h && u.team === 2) (u.by ||= {})[h.id] = this.t;
-    if (h) { h.dmgOut += real; h.sup = Math.min(100, h.sup + n / (CLS[h.cls].atk.dmg * this.mult(h)) * (isHero(src) ? 5 : 1.6)); if (u.team === 2 && (!u.tgt || R() < .15)) u.tgt = src; }
+    if (h) { h.dmgOut += real; if (!K[u.key]?.army && u.key !== 'coeur') h.sup = Math.min(100, h.sup + n / (CLS[h.cls].atk.dmg * this.mult(h)) * (isHero(src) ? 5 : 1.6)); // ni l'armée ni la base ne chargent le super
+      if (u.team === 2 && (!u.tgt || R() < .15)) u.tgt = src; }
+    if (h && isHero(u)) this.defend(u, h);
     this.ev('d', u.id, n, h ? h.id : -1);
     if (u.hp <= 0) if (u.phx > 0) this.rebirth(u); else this.die(u, src, h);
     return real;
@@ -80,7 +83,7 @@ export class Sim {
   }
   // raw : soin déjà proportionnel aux dégâts, donc pas réduit une seconde fois dans l'arène.
   heal(u, n, raw) { if (u.hp <= 0 || u.dead) return; if (this.step === P.FIGHT && isHero(u) && !raw) n *= ARENA_DMG; n = Math.min(Math.round(n), u.mhp - u.hp); if (n > 0) { u.hp += n; this.ev('h', u.id, n); } }
-  area(src, x, y, r, dmg, o = {}) { for (const u of [...this.units.values()]) if (this.foe(src, u) && Math.hypot(u.x - x, u.y - y) < r + u.r * .7) { this.hurt(u, dmg, src); if (o.stun) this.stun(u, o.stun, o.frog); if (o.slow) u.slow = Math.max(u.slow || 0, o.slow); } }
+  area(src, x, y, r, dmg, o = {}) { for (const u of [...this.units.values()]) if (this.foe(src, u) && this.near(src, u, x, y, r + u.r * .85)) { this.hurt(u, dmg, src); if (o.stun) this.stun(u, o.stun, o.frog); if (o.slow) u.slow = Math.max(u.slow || 0, o.slow); } }
   stun(u, t, frog) { if (u.key === 'coeur' || u.key === 'cheval' || u.guard > 0 || u.titan > 0 || u.parry > 0 || u.blade > 0) return; if (u.key && K[u.key].rk === 3) t *= .4; u.stun = Math.max(u.stun, t); u.wind = 0; u.act = null; if (frog) u.frog = t; }
   die(u, src, h) {
     u.hp = 0; this.ev('k', u.id, isHero(u) ? 200 + u.cls : K[u.key].i, +u.x.toFixed(1), +u.y.toFixed(1), h ? h.id : -1);
@@ -119,7 +122,7 @@ export class Sim {
     if (step === P.FARM) this.say('farm', this.stage);
     if (step === P.PREP) { clean(); for (const u of [...this.units.values()]) if (u.key && K[u.key].army && u.team < 2 && u.key !== 'coeur') this.drop(u); for (const h of this.heroes) this.home(h); this.say('prep', this.stage); }
     if (step === P.INTRO) { clean(); for (const h of this.heroes) { h.dead = h.out = 0; this.cure(h); h.hp = h.mhp; this.warp(h, ARENA.x + (h.team ? 12 : -12), ARENA.y + (h.slot ? 3 : -3)); h.ang = h.team ? Math.PI : 0; } this.winner = -1; this.say('battle', this.stage); }
-    if (step === P.INTRO || step === P.FIGHT) for (const h of this.heroes) { h.cdS = h.cdA = h.cdR = h.sup = 0; } // combat à égalité : sort et roulade prêts, super à 0 %
+    if (step === P.INTRO || step === P.FIGHT) for (const h of this.heroes) { h.cdS = h.cdA = h.cdR = 0; h.sup = 50; } // combat à égalité : sort et roulade prêts, super à moitié chargé
     if (step === P.FIGHT) this.say('fight');
     if (step === P.RESULT) { if (this.winner >= 0) this.teams[this.winner].wins++; this.say('won', this.winner); }
     if (step === P.ASSAULT) { this.say('assault'); this.waveT = 0; }
@@ -128,9 +131,9 @@ export class Sim {
   // Rien ne suit un héros d'une phase à l'autre : ni poison, ni étourdissement, ni bonus de sort.
   cure(h) { h.stun = h.slow = h.frog = h.pois = h.hid = h.phx = h.guard = h.titan = h.rage = h.whirl = h.parry = h.blade = 0; h.pend = null; }
   home(h) { h.dead = h.out = 0; this.cure(h); h.hp = h.mhp; const b = base(h.team); this.warp(h, b.x, h.slot ? 2.5 : -2.5); }
-  warp(h, x, y) { h.x = x; h.y = y; h.tp = (h.tp + 1) % 1000; h.dash = null; h.past = []; h.br.goal = null; if (h.inp) h.inp.fire = 0; }
-  army(team, mul, n = 4) {
-    const s = team ? 1 : -1; this.mk('cheval', team, s * 36, 0, { mh: mul, md: mul });
+  warp(h, x, y) { h.x = x; h.y = y; h.tp = (h.tp + 1) % 1000; h.dash = h.sw = null; h.past = []; if (h.hist) h.hist.length = 0; h.br.goal = null; if (h.inp) h.inp.fire = 0; }
+  army(team, mul, n = 4, life = 1) { // life : vie du cheval en plus, selon le prix payé
+    const s = team ? 1 : -1; this.mk('cheval', team, s * 36, 0, { mh: mul * life, md: mul });
     for (let i = 0; i < n; i++) this.mk('soldat', team, s * (34 - (i >> 1) * 1.6), i % 2 ? 2.2 : -2.2, { mh: mul, md: mul });
     this.say('horse', team);
   }
@@ -166,7 +169,7 @@ export class Sim {
     h.gold -= c; t.up[i]++; this.ev('b', h.id, i, t.up[i]);
     if (i === 1) for (const a of this.heroes) if (a.team === h.team) this.refresh(a);
     if (i === 2) { const H = this.hearts[h.team]; H.mhp = Math.round(K.coeur.hp * (1 + .15 * t.up[2])); H.hp = Math.min(H.mhp, H.hp + H.mhp * .35 | 0); }
-    if (i === 3) this.army(h.team, STAGES[this.stage].horse * .8, 2);
+    if (i === 3) this.army(h.team, STAGES[this.stage].horse * .8, 2, c / SHOP[3].cost[0]);
     return true;
   }
   // Une classe payée reste à toi : tu peux y revenir gratuitement au château.
@@ -176,20 +179,36 @@ export class Sim {
     this.refresh(h); this.ev('c', h.id, i, paid ? 1 : 0); return true;
   }
   // ---------- attaques des héros ----------
-  aim(h, range, ax, ay) {
+  aim(h, range, ax, ay, o) {
     if (ax || ay) return { a: Math.atan2(ay, ax), d: Math.min(1, Math.hypot(ax, ay)) * range };
-    let b = null, bd = range + 1.2;
-    for (const u of this.units.values()) if (this.foe(h, u) && !this.hidden(u, h)) { const d = dist(h, u) - u.r - (isHero(u) ? 1 : 0); if (d < bd && clearShot(h.x, h.y, u.x, u.y)) { bd = d; b = u; } }
-    return b ? { a: Math.atan2(b.y - h.y, b.x - h.x), d: Math.min(range, dist(h, b)), u: b } : { a: h.ang, d: range * .7 };
+    const L = []; for (const u of this.units.values()) if (this.foe(h, u) && !this.hidden(u, h)) L.push({ u, x: u.x, y: u.y, r: u.r, hero: isHero(u), ...this.speed(u) });
+    return autoAim(h.x, h.y, L, range, o) || { a: h.ang, d: range * .7 };
+  }
+  // ---------- toucher ce que l'on voit ----------
+  // Un invité voit ses ennemis avec un petit retard : son coup compte s'il touche l'ennemi là où il est, ou là où il le voyait.
+  track(u) { const H = u.hist ||= []; if (H.length > 9) H.push(H.shift()); else H.push([0, 0, 0]); const e = H[H.length - 1]; e[0] = this.t; e[1] = u.x; e[2] = u.y; }
+  speed(u) { const H = u.hist; if (!H || H.length < 4) return { vx: 0, vy: 0 }; const a = H[Math.max(0, H.length - 5)], b = H[H.length - 1], t = b[0] - a[0] || 1; return { vx: (b[1] - a[1]) / t, vy: (b[2] - a[2]) / t }; }
+  seenAt(u, src) { const lag = src?.lag || 0, H = u.hist; if (lag < .03 || !H?.length) return u; let e = H[0]; for (const q of H) if (q[0] <= this.t - lag) e = q; return { x: e[1], y: e[2] }; }
+  near(src, u, x, y, r) { if (Math.hypot(u.x - x, u.y - y) < r) return true; const p = this.seenAt(u, src); return p !== u && Math.hypot(p.x - x, p.y - y) < r; }
+  // Un coup évité par une roulade le dit à l'écran, pour ne pas passer pour un raté du jeu.
+  dodged(src, u) { if (isHero(u) && isHero(src) && u.team !== src.team && u.roll > 0 && !u.dead && !u.out && this.t - (u.dodgeT ?? -9) > .5) { u.dodgeT = this.t; this.ev('e', u.id); } }
+  // Un coup au contact reste dangereux un court instant : l'ennemi qui entre dedans est touché.
+  blow(h) {
+    const w = h.sw; if (!w) return; if (this.t > w.t || h.stun > 0) { h.sw = null; return; }
+    for (const u of [...this.units.values()]) {
+      if (u.team === h.team || w.hit.has(u.id)) continue; const pad = isHero(u) ? .25 : 0;
+      const ok = [u, this.seenAt(u, h)].some(p => { const d = dist(h, p); return d < w.rg + u.r + pad && (d < u.r + .8 || Math.abs(wrap(Math.atan2(p.y - h.y, p.x - h.x) - w.a)) < w.arc + Math.asin(Math.min(1, u.r / d))); });
+      if (!ok) continue; if (!this.foe(h, u)) { this.dodged(h, u); continue; } w.hit.add(u.id); const n = this.hurt(u, w.dmg, h); if (w.steal) this.heal(h, n * w.steal, 1);
+    }
   }
   attack(h, ax, ay) {
-    if (h.cdA > 0 || h.stun > 0 || h.dash || h.whirl > 0 || h.blade > 0) return; const a = CLS[h.cls].atk, m = this.aim(h, a.range, ax, ay); let mul = this.mult(h);
+    if (h.cdA > 0 || h.stun > 0 || h.dash || h.whirl > 0 || h.blade > 0) return; const a = CLS[h.cls].atk, m = this.aim(h, a.range, ax, ay, a.k === 'shot' ? timing(a) : undefined); let mul = this.mult(h);
     h.cdA = a.cd * (h.rage > 0 ? .75 : 1); h.ang = m.a; h.an = (h.an + 1) % 100; h.lastFire = this.t; h.fireAng = m.a;
     if (h.hid > 0) { mul *= CLS[h.cls].u.mul || 1; h.hid = 0; }
     if (a.k === 'melee') {
       if (a.fire) this.ev('f', +h.x.toFixed(1), +h.y.toFixed(1), +m.a.toFixed(2), a.range, h.id); else this.ev('v', h.id, a.range * (h.titan > 0 ? 1.25 : 1));
       const rg = a.range * (h.titan > 0 ? 1.25 : 1);
-      for (const u of [...this.units.values()]) if (this.foe(h, u) && dist(h, u) < rg + u.r && (dist(h, u) < u.r + .8 || Math.abs(wrap(Math.atan2(u.y - h.y, u.x - h.x) - m.a)) < a.arc)) { const n = this.hurt(u, a.dmg * mul, h); if (a.steal) this.heal(h, n * a.steal, 1); }
+      h.sw = { t: this.t + .12, a: m.a, rg, arc: a.arc, dmg: a.dmg * mul, steal: a.steal, hit: new Set() }; this.blow(h);
       if (a.combo) { h.combo = this.t - (h.comboT ?? -9) < a.cd + .6 ? h.combo + 1 : 1; h.comboT = this.t; if (h.combo >= 3) { h.combo = 0; this.shoot(h, a.combo, m.a, a.combo.dmg * mul); } }
     } else this.shoot(h, a, m.a, a.dmg * mul);
   }
@@ -204,7 +223,7 @@ export class Sim {
   cast(h, slot, ax = 0, ay = 0) {
     const s = slot === 1 ? CLS[h.cls].s : CLS[h.cls].u; if (h.stun > 0 || h.dead || h.out || h.dash || h.blade > 0 || (slot === 1 ? h.cdS > 0 : h.sup < 100)) return false;
     if (slot === 1) h.cdS = s.cd; else h.sup = 0;
-    const m = this.aim(h, s.range || s.dist || 8, ax, ay), mul = this.mult(h), X = h.x + Math.cos(m.a) * m.d, Y = h.y + Math.sin(m.a) * m.d; h.ang = h.fireAng = m.a; h.an = (h.an + 1) % 100; h.lastFire = s.k === 'stealth' ? -9 : this.t;
+    const m = this.aim(h, s.range || s.dist || 8, ax, ay, timing(s)), mul = this.mult(h), X = h.x + Math.cos(m.a) * m.d, Y = h.y + Math.sin(m.a) * m.d; h.ang = h.fireAng = m.a; h.an = (h.an + 1) % 100; h.lastFire = s.k === 'stealth' ? -9 : this.t;
     this.ev('p', h.id, slot, +m.a.toFixed(2)); const fx = (look, x, y, r) => this.ev('a', look, +x.toFixed(1), +y.toFixed(1), r);
     switch (s.k) {
       case 'shot': this.shoot(h, s, m.a, s.dmg * mul); break;
@@ -227,7 +246,7 @@ export class Sim {
         } }); break;
       }
       case 'hook': {
-        const L = [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && u.key !== 'cheval' && u.key !== 'boss' && !(u.parry > 0) && dist(u, h) < s.range + u.r && Math.abs(wrap(Math.atan2(u.y - h.y, u.x - h.x) - m.a)) < s.arc && clearShot(h.x, h.y, u.x, u.y)).sort((a, b) => isHero(b) - isHero(a) || dist(a, h) - dist(b, h)).slice(0, s.max);
+        const L = [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && u.key !== 'cheval' && u.key !== 'boss' && !(u.parry > 0) && [u, this.seenAt(u, h)].some(p => { const X = p.x - h.x, Y = p.y - h.y, f = X * Math.cos(m.a) + Y * Math.sin(m.a); return f > -.3 && f < s.range + u.r && Math.abs(Y * Math.cos(m.a) - X * Math.sin(m.a)) < s.w / 2 + u.r; }) && clearShot(h.x, h.y, u.x, u.y)).sort((a, b) => isHero(b) - isHero(a) || dist(a, h) - dist(b, h)).slice(0, s.max);
         if (!L.length) this.ev('l', +h.x.toFixed(1), +h.y.toFixed(1), +X.toFixed(1), +Y.toFixed(1));
         L.forEach((u, i) => { this.ev('l', +h.x.toFixed(1), +h.y.toFixed(1), +u.x.toFixed(1), +u.y.toFixed(1)); const a = m.a + (i ? (i % 2 ? .8 : -.8) : 0), d = Math.min(dist(u, h), h.r + u.r + .7), p = this.free(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d); this.hurt(u, s.dmg * mul, h); if (u.hp <= 0) return; if (isHero(u)) this.warp(u, p.x, p.y); else { u.x = p.x; u.y = p.y; } this.stun(u, s.stun); }); break;
       }
@@ -281,7 +300,7 @@ export class Sim {
     this.gates();
     for (const z of this.zones) { z.t -= dt; if (z.gate) continue; if (z.pull) this.suck(z, dt); z.tick -= dt; const hit = z.tick <= 0; if (hit) z.tick = .5; for (const u of [...this.units.values()]) if (this.foe(z.src, u) && dist(u, z) < z.r + u.r * .5) { u.slow = .4; if (hit) this.hurt(u, z.dps * .5, z.src); } if (z.ally) for (const a of this.heroes) if (a.team === z.src.team && !a.dead && !a.out && dist(a, z) < z.r) a.guard = Math.max(a.guard, .3); }
     this.zones = this.zones.filter(z => z.t > 0);
-    this.push(); this.gone = this.gone.filter(g => this.t - g[1] < 1.2);
+    this.push(); for (const u of this.units.values()) this.track(u); this.gone = this.gone.filter(g => this.t - g[1] < 1.2);
   }
   // Portails : un héros de l'équipe qui entre dans l'un sort par l'autre ; il doit en sortir avant de le reprendre.
   gates() {
@@ -300,7 +319,8 @@ export class Sim {
     const d = s.v * dt; let n = Math.ceil(d / .5);
     while (n--) {
       const q = d / Math.ceil(d / .5); s.x += s.dx * q; s.y += s.dy * q; s.left -= q; const v = cellAt(s.x, s.y); let end = s.left <= 0 || v === 1 || v === 9;
-      if (!end) for (const u of this.units.values()) if (u.team !== s.team && !s.hit.has(u.id) && this.hittable(u) && Math.hypot(u.x - s.x, u.y - s.y) < u.r + s.r) {
+      if (!end) for (const u of this.units.values()) if (u.team !== s.team && !s.hit.has(u.id) && this.near(s.src, u, s.x, s.y, u.r + s.r + (isHero(u) && isHero(s.src) ? .15 : 0))) {
+        if (!this.hittable(u)) { this.dodged(s.src, u); continue; }
         s.hit.add(u.id); if (!s.splash) { this.hurt(u, s.dmg, s.src); if (s.stun) this.stun(u, s.stun); if (s.poison) { u.pois = 4; u.poisN = s.poison; u.poisS = s.src; } }
         if (!s.pierce) { end = true; break; }
       }
@@ -336,11 +356,12 @@ export class Sim {
       if (h.inp.mx || h.inp.my) { if (this.t - (h.lastFire || -9) > .35) h.ang = Math.atan2(h.inp.my, h.inp.mx); h.mv = 1; } else h.mv = 0;
       if (h.inp.fire && this.playing && this.t - h.seen < .6) this.attack(h, h.inp.ax, h.inp.ay);
     } else this.bot(h, dt);
+    if (h.sw && this.playing) this.blow(h);
     if (h.whirl > 0 && this.playing && (h.whT -= dt) <= 0) { h.whT = .25; const s = CLS[h.cls].s; this.area(h, h.x, h.y, s.r, s.dps * .25 * this.mult(h)); h.lastFire = this.t; h.fireAng = h.ang; }
     if (this.step === P.PREP || this.step === P.COUNT) { const b = base(h.team); if (!human) { h.x = Math.max(b.x - 7, Math.min(b.x + 7, h.x)); h.y = Math.max(-7, Math.min(7, h.y)); } }
     if (h.dash) {
       const D = h.dash; D.t -= dt; if (!human) { const st = 3; for (let i = 0; i < st; i++) { h.x += Math.cos(D.a) * D.v * dt / st; h.y += Math.sin(D.a) * D.v * dt / st; if (!D.jump) collide(h, .5); } }
-      if (D.dmg) for (const u of [...this.units.values()]) if (this.foe(h, u) && !D.hit.has(u.id) && dist(h, u) < h.r + u.r + .7) { D.hit.add(u.id); const n = this.hurt(u, D.dmg, h); if (D.steal) this.heal(h, n * D.steal, 1); if (D.stun) this.stun(u, D.stun); }
+      if (D.dmg) for (const u of [...this.units.values()]) if (this.foe(h, u) && !D.hit.has(u.id) && this.near(h, u, h.x, h.y, h.r + u.r + .7)) { D.hit.add(u.id); const n = this.hurt(u, D.dmg, h); if (D.steal) this.heal(h, n * D.steal, 1); if (D.stun) this.stun(u, D.stun); }
       if (D.t <= (human ? -.12 : 0)) { h.dash = null; if (!human) Object.assign(h, this.free(h.x, h.y)); }
     }
     if (!human) h.mv = Math.hypot(h.x - px, h.y - py) > .02 ? 1 : 0;
@@ -377,11 +398,15 @@ export class Sim {
     if (this.t - u.hurt > 5 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * .12 * dt);
   }
   // Le Cœur tire sur tout ennemi entré dans sa zone, même invisible ou derrière un mur, et son tir suit la cible.
+  // Il vise le premier entré et le garde jusqu'à sa mort ou sa sortie ; un joueur qui frappe un joueur du château dans la zone devient sa cible.
+  inZone(u, e) { return this.units.has(e.id) && e.team !== u.team && e.hp > 0 && !e.dead && !e.out && !(e.team === 2 && e.own < 0) && dist(u, e) - e.r < K.coeur.range; }
   tower(u, k) {
-    const inside = e => this.units.has(e.id) && this.foe(u, e) && !(e.team === 2 && e.own < 0) && dist(u, e) - e.r < k.range;
-    if (!u.tgt || !inside(u.tgt)) { let b = null, bd = 1e9; for (const e of this.units.values()) if (inside(e)) { const d = dist(u, e) - e.r - (e.key === 'cheval' ? 2 : 0); if (d < bd) { bd = d; b = e; } } u.tgt = b; }
+    const L = u.line = (u.line || []).filter(e => this.inZone(u, e)); // ordre d'entrée dans la zone
+    const come = []; for (const e of this.units.values()) if (this.inZone(u, e) && !L.includes(e)) come.push(e); L.push(...come.sort((a, b) => dist(u, a) - a.r - dist(u, b) + b.r));
+    if (!L.includes(u.tgt)) { u.tgt = L[0] || null; u.angry = false; }
     if (u.tgt) this.swing(u, k, u.tgt);
   }
+  defend(u, h) { const T = this.hearts[u.team]; if (h.team === u.team || !this.inZone(T, h) || dist(T, u) - u.r >= K.coeur.range || (T.angry && T.tgt && this.inZone(T, T.tgt))) return; T.tgt = h; T.angry = true; }
   retarget(u, k) {
     const wild = u.team === 2, t = u.tgt;
     if (t && (!this.units.has(t.id) || !this.foe(u, t) || this.hidden(t, u) || dist(u, t) > (k.ag || 8) + 6 || (wild && Math.hypot(u.x - u.hx, u.y - u.hy) > 15))) { u.tgt = null; if (wild && Math.hypot(u.x - u.hx, u.y - u.hy) > 15) { u.think = 2; return; } }
@@ -414,9 +439,9 @@ export class Sim {
     if (d > want + .6 || !see) this.walk(h, t.x, t.y, spd, dt);
     else { const a = Math.atan2(h.y - t.y, h.x - t.x) + B.str * .9, back = d < want * .6 && !melee ? 1 : .35; if (!melee || this.step === P.FIGHT) this.walk(h, h.x + Math.cos(a) * 2 * back, h.y + Math.sin(a) * 2 * back, spd * (back < 1 ? .55 : .9), dt); }
     if (d < c.atk.range && see && !this.hidden(t, h)) {
-      const ax = t.x - h.x + (t.mvx || 0), ay = t.y - h.y, e = (R() - .5) * .22, l = Math.hypot(ax, ay) || 1, ca = Math.cos(e), sa = Math.sin(e), rx = (ax * ca - ay * sa) / l, ry = (ax * sa + ay * ca) / l; this.attack(h, rx, ry);
+      const w = autoAim(h.x, h.y, [{ x: t.x, y: t.y, r: t.r, ...this.speed(t) }], 40, melee ? {} : timing(c.atk)), ax = w ? Math.cos(w.a) : t.x - h.x, ay = w ? Math.sin(w.a) : t.y - h.y, e = (R() - .5) * .22, l = Math.hypot(ax, ay) || 1, ca = Math.cos(e), sa = Math.sin(e), rx = (ax * ca - ay * sa) / l, ry = (ax * sa + ay * ca) / l; this.attack(h, rx, ry);
       const big = isHero(t) || t.hp > c.atk.dmg * this.mult(h) * 4;
-      const use = s => s.k === 'parry' ? d < 4.5 && this.t - h.hurt < .6 : s.k === 'blink' ? d < s.r - 1 : s.k === 'reap' ? d < s.r - .5 && t.hp < t.mhp * .5 : s.k === 'portal' ? d < 2.8 : s.k === 'rewind' ? h.past?.length > 8 && h.past[0].hp - h.hp > h.mhp * .22 : s.k === 'rebirth' ? h.hp < h.mhp * .55 : s.k === 'guard' || s.k === 'wall' ? h.hp < h.mhp * .6 || this.heroes.some(a => a.team === h.team && !a.dead && !a.out && dist(a, h) < 7 && a.hp < a.mhp * .5) : ['nova', 'taunt', 'whirl', 'drain', 'dome'].includes(s.k) ? d < s.r - .5 : s.k === 'dash' ? d < s.dist && h.hp > h.mhp * .35 : big;
+      const use = s => s.k === 'parry' ? d < 4.5 && this.t - h.hurt < .6 : s.k === 'blink' ? d < s.r - 1 : s.k === 'reap' ? d < s.r - .5 && t.hp < t.mhp * .35 : s.k === 'portal' ? d < 2.8 : s.k === 'rewind' ? h.past?.length > 8 && h.past[0].hp - h.hp > h.mhp * .22 : s.k === 'rebirth' ? h.hp < h.mhp * .55 : s.k === 'guard' || s.k === 'wall' ? h.hp < h.mhp * .6 || this.heroes.some(a => a.team === h.team && !a.dead && !a.out && dist(a, h) < 7 && a.hp < a.mhp * .5) : ['nova', 'taunt', 'whirl', 'drain', 'dome'].includes(s.k) ? d < s.r - .5 : s.k === 'dash' ? d < s.dist && h.hp > h.mhp * .35 : big;
       if (isHero(t) && h.cdR <= 0 && R() < .01) return void this.roll(h, -ry * B.str, rx * B.str);
       const rg = s => s.range || 8, k = s => Math.min(1, (d + t.r) / rg(s));
       if (h.cdS <= 0 && R() < .04 && use(c.s)) this.cast(h, 1, ...(c.s.k === 'portal' ? [-rx, -ry] : [rx * k(c.s), ry * k(c.s)])); else if (h.sup >= 100 && R() < .03 && big && use(c.u)) this.cast(h, 2, rx * k(c.u), ry * k(c.u));
@@ -465,7 +490,7 @@ export class Sim {
     s.t = V.t; s.evId = V.lastEv + 50; [s.stage, s.step, s.left, s.winner] = V.p; s.waveT = 10;
     V.g.forEach((g, i) => { s.teams[i] = { wins: g[0], up: g.slice(1, 5), boss: g[5] }; });
     V.heroes.forEach((v, i) => { const h = s.heroes[i]; Object.assign(h, { cls: v.cls, has: v.has, lvl: v.lvl, x: v.x, y: v.y, tp: v.tp, k: v.k, d: v.d, dmgOut: v.dmgOut, gold: v.purse, goldOut: v.gold, souls: v.souls || 0, sup: v.sup, cdS: v.cdS, dead: v.dead, out: v.fl & 128 ? 1 : 0, r: CLS[v.cls].r }); h.mhp = s.hpMax(h); h.hp = h.dead || h.out ? 0 : Math.min(h.mhp, Math.max(1, v.hp)); h.xp = v.xp / 100 * xpNeed(v.lvl); });
-    for (const v of V.units.values()) { const k = KN[v.kind]; if (k === 'coeur') { const H = s.hearts[v.team]; H.hp = v.hp; H.mhp = v.mhp; continue; } const u = s.mk(k, v.team, v.x, v.y, { id: v.id, own: v.own, mh: v.mhp / K[k].hp, md: v.own >= 0 || K[k].army ? v.mhp / K[k].hp : 1 }); u.hp = v.hp; s.next = Math.max(s.next, v.id + 1000); }
+    for (const v of V.units.values()) { const k = KN[v.kind]; if (k === 'coeur') { const H = s.hearts[v.team]; H.hp = v.hp; H.mhp = v.mhp; continue; } const u = s.mk(k, v.team, v.x, v.y, { id: v.id, own: v.own, mh: v.mhp / K[k].hp, md: v.own >= 0 || K[k].army ? Math.min(v.mhp / K[k].hp, k === 'cheval' ? STAGES[V.p[0]].horse : 99) : 1 }); u.hp = v.hp; s.next = Math.max(s.next, v.id + 1000); }
     s.bossCame = s.stage > BOSS.stage || s.teams.some(t => t.boss > 0) || [...s.units.values()].some(u => u.key === 'boss') || (s.stage === BOSS.stage && (s.step !== P.FARM || s.left < TIME.FARM - BOSS.after)); return s;
   }
 }

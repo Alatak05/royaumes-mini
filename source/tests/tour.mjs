@@ -11,4 +11,13 @@ for (const mode of ['court', 'roule sans arrêt', 'invisible', 'squelette', 'che
   const fly = s.shots.length; ok(mode, shots > 25 && hits + fly >= shots, `${shots} tirs, ${hits} touchés, ${fly} en vol, ${((shots - 1) / (last - first)).toFixed(2)} tirs/s`);
 }
 { const s = new Sim([0, 1, 0, 1].map((t, i) => ({ pid: 'b' + i, team: t }))); s.step = P.FARM; s.left = 119; s.bot = () => {}; const h = s.heroes[0]; h.cls = 3; h.x = h.y = 0; for (const u of [...s.units.values()]) if (u.team === 2) s.units.delete(u.id); s.wildSpawn = () => {}; s.cast(h, 1, 1, 0); let t = 0; const n = () => [...s.units.values()].filter(u => u.key === 'squel').length, a = n(); while (n() && t < 20) { s.tick(1 / 30); t += 1 / 30; } ok('squelettes', a === 3 && Math.abs(t - 5) < .1, `${a} squelettes, ${t.toFixed(2)} s`); }
+{ // Choix de la cible : premier entré, gardé jusqu'à sa mort ou sa sortie ; un joueur qui frappe un joueur du château passe devant.
+  const s = new Sim([0, 1, 0, 1].map((t, i) => ({ pid: 'b' + i, team: t }))); s.step = P.FARM; s.left = 119; s.bot = () => {}; s.wildSpawn = () => {}; for (const u of [...s.units.values()]) if (u.team === 2) s.units.delete(u.id);
+  const T = s.hearts[1], [a, d, b, d2] = s.heroes, at = (h, x, y = 0) => { h.x = HEART_X - x; h.y = y; }, run = t => { for (let i = 0; i < t * 30; i++) { for (const h of [a, b, d]) h.hp = h.mhp = 1e6; s.tick(1 / 30); } };
+  at(a, 30); at(b, 30, 2); at(d, 3, 3); at(d2, 60); run(.3); ok('château : pas de cible hors zone', !T.tgt);
+  at(a, 8); run(.5); at(b, 3); run(1); ok('château : garde le premier entré', T.tgt === a); a.roll = .3; run(.3); ok('château : garde la cible pendant une roulade', T.tgt === a);
+  s.hurt(d, 100, b); run(.3); ok('château : défend un joueur attaqué', T.tgt === b); s.hurt(d, 100, a); run(.3); ok('château : ne change plus ensuite', T.tgt === b);
+  at(b, 30, 2); run(.3); ok('château : cible sortie, au suivant', T.tgt === a); at(b, 4); run(.3); s.hurt(T, 100, b); run(.3); ok('château : frapper la base ne change pas la cible', T.tgt === a);
+  at(d, 40); s.hurt(d, 100, b); run(.3); ok('château : combat hors zone ignoré', T.tgt === a); a.hp = 0; a.dead = 5; for (let i = 0; i < 9; i++) s.tick(1 / 30); ok('château : cible morte, au suivant', T.tgt === b);
+}
 process.exit(ko ? 1 : 0);
