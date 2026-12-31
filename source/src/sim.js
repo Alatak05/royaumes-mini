@@ -1,6 +1,6 @@
 // La partie : tout est décidé ici, sur un seul téléphone (l'hôte). Aucun affichage, donc testable sous Node.
 import { cellAt, solid, inBush, biomeOf, collide, steer, clearShot, ARENA, HEART_X, X0, Y0, T, COLS, MAP_ROWS, grid } from './map.js';
-import { autoAim, timing } from './aim.js';
+import { autoAim } from './aim.js';
 import { CLS, K, KN, STAGES, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, BOSS, ARENA_DMG, rankOf } from './data.js';
 
 const R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -179,15 +179,14 @@ export class Sim {
     this.refresh(h); this.ev('c', h.id, i, paid ? 1 : 0); return true;
   }
   // ---------- attaques des héros ----------
-  aim(h, range, ax, ay, o) {
+  aim(h, range, ax, ay) {
     if (ax || ay) return { a: Math.atan2(ay, ax), d: Math.min(1, Math.hypot(ax, ay)) * range };
-    const L = []; for (const u of this.units.values()) if (this.foe(h, u) && !this.hidden(u, h)) L.push({ u, x: u.x, y: u.y, r: u.r, hero: isHero(u), ...this.speed(u) });
-    return autoAim(h.x, h.y, L, range, o) || { a: h.ang, d: range * .7 };
+    const L = []; for (const u of this.units.values()) if (this.foe(h, u) && !this.hidden(u, h)) L.push({ u, x: u.x, y: u.y, r: u.r, hero: isHero(u) });
+    return autoAim(h.x, h.y, L, range) || { a: h.ang, d: range * .7 };
   }
   // ---------- toucher ce que l'on voit ----------
   // Un invité voit ses ennemis avec un petit retard : son coup compte s'il touche l'ennemi là où il est, ou là où il le voyait.
   track(u) { const H = u.hist ||= []; if (H.length > 9) H.push(H.shift()); else H.push([0, 0, 0]); const e = H[H.length - 1]; e[0] = this.t; e[1] = u.x; e[2] = u.y; }
-  speed(u) { const H = u.hist; if (!H || H.length < 4) return { vx: 0, vy: 0 }; const a = H[Math.max(0, H.length - 5)], b = H[H.length - 1], t = b[0] - a[0] || 1; return { vx: (b[1] - a[1]) / t, vy: (b[2] - a[2]) / t }; }
   seenAt(u, src) { const lag = src?.lag || 0, H = u.hist; if (lag < .03 || !H?.length) return u; let e = H[0]; for (const q of H) if (q[0] <= this.t - lag) e = q; return { x: e[1], y: e[2] }; }
   near(src, u, x, y, r) { if (Math.hypot(u.x - x, u.y - y) < r) return true; const p = this.seenAt(u, src); return p !== u && Math.hypot(p.x - x, p.y - y) < r; }
   // Un coup évité par une roulade le dit à l'écran, pour ne pas passer pour un raté du jeu.
@@ -202,7 +201,7 @@ export class Sim {
     }
   }
   attack(h, ax, ay) {
-    if (h.cdA > 0 || h.stun > 0 || h.dash || h.whirl > 0 || h.blade > 0) return; const a = CLS[h.cls].atk, m = this.aim(h, a.range, ax, ay, a.k === 'shot' ? timing(a) : undefined); let mul = this.mult(h);
+    if (h.cdA > 0 || h.stun > 0 || h.dash || h.whirl > 0 || h.blade > 0) return; const a = CLS[h.cls].atk, m = this.aim(h, a.range, ax, ay); let mul = this.mult(h);
     h.cdA = a.cd * (h.rage > 0 ? .75 : 1); h.ang = m.a; h.an = (h.an + 1) % 100; h.lastFire = this.t; h.fireAng = m.a;
     if (h.hid > 0) { mul *= CLS[h.cls].u.mul || 1; h.hid = 0; }
     if (a.k === 'melee') {
@@ -223,7 +222,7 @@ export class Sim {
   cast(h, slot, ax = 0, ay = 0) {
     const s = slot === 1 ? CLS[h.cls].s : CLS[h.cls].u; if (h.stun > 0 || h.dead || h.out || h.dash || h.blade > 0 || (slot === 1 ? h.cdS > 0 : h.sup < 100)) return false;
     if (slot === 1) h.cdS = s.cd; else h.sup = 0;
-    const m = this.aim(h, s.range || s.dist || 8, ax, ay, timing(s)), mul = this.mult(h), X = h.x + Math.cos(m.a) * m.d, Y = h.y + Math.sin(m.a) * m.d; h.ang = h.fireAng = m.a; h.an = (h.an + 1) % 100; h.lastFire = s.k === 'stealth' ? -9 : this.t;
+    const m = this.aim(h, s.range || s.dist || 8, ax, ay), mul = this.mult(h), X = h.x + Math.cos(m.a) * m.d, Y = h.y + Math.sin(m.a) * m.d; h.ang = h.fireAng = m.a; h.an = (h.an + 1) % 100; h.lastFire = s.k === 'stealth' ? -9 : this.t;
     this.ev('p', h.id, slot, +m.a.toFixed(2)); const fx = (look, x, y, r) => this.ev('a', look, +x.toFixed(1), +y.toFixed(1), r);
     switch (s.k) {
       case 'shot': this.shoot(h, s, m.a, s.dmg * mul); break;
@@ -439,7 +438,7 @@ export class Sim {
     if (d > want + .6 || !see) this.walk(h, t.x, t.y, spd, dt);
     else { const a = Math.atan2(h.y - t.y, h.x - t.x) + B.str * .9, back = d < want * .6 && !melee ? 1 : .35; if (!melee || this.step === P.FIGHT) this.walk(h, h.x + Math.cos(a) * 2 * back, h.y + Math.sin(a) * 2 * back, spd * (back < 1 ? .55 : .9), dt); }
     if (d < c.atk.range && see && !this.hidden(t, h)) {
-      const w = autoAim(h.x, h.y, [{ x: t.x, y: t.y, r: t.r, ...this.speed(t) }], 40, melee ? {} : timing(c.atk)), ax = w ? Math.cos(w.a) : t.x - h.x, ay = w ? Math.sin(w.a) : t.y - h.y, e = (R() - .5) * .22, l = Math.hypot(ax, ay) || 1, ca = Math.cos(e), sa = Math.sin(e), rx = (ax * ca - ay * sa) / l, ry = (ax * sa + ay * ca) / l; this.attack(h, rx, ry);
+      const ax = t.x - h.x, ay = t.y - h.y, e = (R() - .5) * .22, l = Math.hypot(ax, ay) || 1, ca = Math.cos(e), sa = Math.sin(e), rx = (ax * ca - ay * sa) / l, ry = (ax * sa + ay * ca) / l; this.attack(h, rx, ry);
       const big = isHero(t) || t.hp > c.atk.dmg * this.mult(h) * 4;
       const use = s => s.k === 'parry' ? d < 4.5 && this.t - h.hurt < .6 : s.k === 'blink' ? d < s.r - 1 : s.k === 'reap' ? d < s.r - .5 && t.hp < t.mhp * .35 : s.k === 'portal' ? d < 2.8 : s.k === 'rewind' ? h.past?.length > 8 && h.past[0].hp - h.hp > h.mhp * .22 : s.k === 'rebirth' ? h.hp < h.mhp * .55 : s.k === 'guard' || s.k === 'wall' ? h.hp < h.mhp * .6 || this.heroes.some(a => a.team === h.team && !a.dead && !a.out && dist(a, h) < 7 && a.hp < a.mhp * .5) : ['nova', 'taunt', 'whirl', 'drain', 'dome'].includes(s.k) ? d < s.r - .5 : s.k === 'dash' ? d < s.dist && h.hp > h.mhp * .35 : big;
       if (isHero(t) && h.cdR <= 0 && R() < .01) return void this.roll(h, -ry * B.str, rx * B.str);

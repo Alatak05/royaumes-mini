@@ -1,4 +1,4 @@
-import { autoAim, timing } from './aim.js';
+import { autoAim } from './aim.js';
 import { Render } from './render.js'; import { View } from './view.js'; import { Sim } from './sim.js'; import { Room, Direct } from './net.js'; import qrcode from './qrcode.mjs';
 import { CLS, K, KN, STAGES, P, SHOP, TEAM, TEAM_NAME, RANKS, RANK_COL, LV_MAX, LV_UP, UP_BONUS, ROLL, BOSS, BY_RANK, rankOf } from './data.js';
 import { collide, solid, cellAt, clearShot, grid, COLS, MAP_ROWS, HEART_X, inBush } from './map.js'; import { ICON, ICONS } from './icons.js';
@@ -38,7 +38,7 @@ class Game {
   // Un ordre arrivé un instant trop tôt (fin de roulade, recharge presque finie) est retenté au lieu d'être perdu.
   soon(h, f) { if (!f()) h.pend = { f, t: this.sim.t + .3 }; }
   order(...a) { const c = [this.castId++, ...a]; this.casts.push({ c, t: now() }); this.inT = 0; if (this.host) this.input(this.sim.heroes[this.me], this.packIn(), [c]); }
-  packIn() { const m = this.my, i = pad, V = this.view, h = V.heroes[this.me]; let ax = i.ax, ay = i.ay; if (!ax && !ay && h && firing()) { const s = CLS[h.cls].atk, a = this.auto(s.range, s.k === 'shot' ? timing(s) : {}).a; ax = Math.cos(a); ay = Math.sin(a); } // l'hôte frappe là où je vise sur mon écran
+  packIn() { const m = this.my, i = pad, V = this.view, h = V.heroes[this.me]; let ax = i.ax, ay = i.ay; if (!ax && !ay && h && firing()) { const s = CLS[h.cls].atk, a = this.auto(s.range).a; ax = Math.cos(a); ay = Math.sin(a); } // l'hôte frappe là où je vise sur mon écran
     return [Math.round(m.x * 50), Math.round(m.y * 50), m.tp, +i.mx.toFixed(2), +i.my.toFixed(2), firing() ? 1 : 0, +ax.toFixed(3), +ay.toFixed(3), this.host || V.off === null ? 0 : +(now() + V.off - V.delay).toFixed(3)]; }
   tick(dt) {
     const t = now(); this.tickT = t;
@@ -65,7 +65,7 @@ class Game {
   // Mon attaque part à l'écran dès l'appui ; l'hôte décide ensuite des dégâts.
   strike(dt) {
     const m = this.my, h = this.view.heroes[this.me]; if (!h) return; m.cdA = Math.max(0, (m.cdA || 0) - dt); const st = this.view.step; if (!firing() || m.stop || m.dash || m.cdA > 0 || h.fl & 2048 || !(st === P.FARM || st === P.FIGHT || st === P.ASSAULT)) return;
-    const c = CLS[h.cls], s = c.atk, A = pad.ax || pad.ay ? { a: Math.atan2(pad.ay, pad.ax) } : this.auto(s.range, s.k === 'shot' ? timing(s) : {}), a = A.a; this.lunge(s, A); m.cdA = Math.ceil(s.cd * (h.fl & 4096 ? .75 : 1) * 30) / 30 + .01; this.pose(h, a); h.r0 = c.r;
+    const c = CLS[h.cls], s = c.atk, A = pad.ax || pad.ay ? { a: Math.atan2(pad.ay, pad.ax) } : this.auto(s.range), a = A.a; this.lunge(s, A); m.cdA = Math.ceil(s.cd * (h.fl & 4096 ? .75 : 1) * 30) / 30 + .01; this.pose(h, a); h.r0 = c.r;
     if (s.k === 'melee') { R.mineHit(h, s, a, h.fl & 16); snd(220, .1, 'triangle', .1, 90); } else { R.mineShot(h, s, a); snd(520 + s.look * 30, .09, 'square', .022, 260, 'shot'); }
   }
   // Coup au contact un peu court : un petit pas vers la cible, sauf si je suis en train de m'éloigner.
@@ -99,7 +99,7 @@ class Game {
     const h = this.view.heroes[this.me]; if (!h) return; const s = slot === 1 ? CLS[h.cls].s : CLS[h.cls].u, lk = this.my.lock ||= {};
     if (now() < until && !this.my.stop && !(lk[slot] > now()) && (slot === 1 ? h.cdS < .3 : h.sup >= 100) && (this.my.dash || (slot === 1 && h.cdS > 0))) return void (this.my.want = { t: until, f: t => this.cast(slot, ax, ay, t) }); // appui un peu en avance : gardé
     if (this.my.stop || lk[slot] > now() || this.my.dash || (slot === 1 ? h.cdS > 0 : h.sup < 100) || !(this.view.step === P.FARM || this.view.step === P.FIGHT || this.view.step === P.ASSAULT)) return snd(140, .1, 'sine', .06);
-    if (!ax && !ay) { const r = (s.range || s.dist || 8), a = this.auto(r, timing(s)); ax = Math.cos(a.a) * a.d / r; ay = Math.sin(a.a) * a.d / r; }
+    if (!ax && !ay) { const r = (s.range || s.dist || 8), a = this.auto(r); ax = Math.cos(a.a) * a.d / r; ay = Math.sin(a.a) * a.d / r; }
     const a = Math.atan2(ay, ax), m = this.my; m.ang = a; if (s.k === 'dash') m.dash = { a, v: 22, t: s.dist / 22 }; if (s.k === 'jump') { const d = Math.min(1, Math.hypot(ax, ay)) * s.range; m.dash = { a, v: d / .5, t: .5, T: .5, jump: 1 }; }
     if (slot === 1) h.cdS = s.cd; else h.sup = 0; lk[slot] = now() + .8; if (!this.host) { this.pose(h, a); if (s.k === 'shot') { h.r0 = CLS[h.cls].r; R.mineShot(h, s, a); } } this.order(slot, +ax.toFixed(3), +ay.toFixed(3)); snd(slot === 1 ? 420 : 260, .3, 'sawtooth', .06, slot === 1 ? 900 : 1200);
   }
@@ -107,10 +107,10 @@ class Game {
     const h = this.view.heroes[this.me], m = this.my, st = this.view.step; if (h && !m.stop && now() < until && (m.dash || m.cdR > 0) && m.cdR < .3) return void (m.want = { t: until, f: t => this.roll(t) }); if (!h || m.stop || m.dash || m.cdR > 0 || st === P.INTRO || st === P.RESULT || st === P.END) return;
     const a = pad.mx || pad.my ? Math.atan2(pad.my, pad.mx) : m.ang; m.ang = a; m.fire = 0; m.cdR = ROLL.cd; m.dash = { a, v: ROLL.v, t: ROLL.t }; R.roll(h); this.order(5, +Math.cos(a).toFixed(3), +Math.sin(a).toFixed(3)); snd(300, .18, 'triangle', .07, 620);
   }
-  auto(r, o) {
-    const m = this.my, t = this.seats[this.me].team, V = this.view, L = [], add = (u, rr, hero) => { const q = u.q, b = q[q.length - 1]; let i = q.length - 1; while (i > 0 && b.t - q[i].t < .12) i--; const a = q[i], g = b && b.t - a.t; L.push({ x: u.x, y: u.y, r: rr, hero, vx: g > .05 ? (b.x - a.x) / g : 0, vy: g > .05 ? (b.y - a.y) / g : 0 }); };
+  auto(r) {
+    const m = this.my, t = this.seats[this.me].team, V = this.view, L = [], add = (u, rr, hero) => L.push({ x: u.x, y: u.y, r: rr, hero });
     V.heroes.forEach((h, i) => { if (this.seats[i].team !== t && h.vis) add(h, CLS[h.cls].r, true); }); for (const u of V.units.values()) if (u.team !== t && u.hp > 0 && !(V.step === P.FIGHT && u.own < 0)) add(u, K[u.key].r);
-    return autoAim(m.x, m.y, L, r, o) || { a: m.ang, d: r * .7 };
+    return autoAim(m.x, m.y, L, r) || { a: m.ang, d: r * .7 };
   }
   end() { for (const l of this.links.values()) l.end(); }
 }
@@ -275,7 +275,7 @@ function loop() {
   if (room && tick) { if (t - beatT > 1) { say(); if (G?.host && !G.over && !G.solo) for (const p of everyone()) if (p !== me && !G.seats.some(q => q.pid === p.id)) newcomer(p.id); } for (const [id, p] of peers) if (t - p.seen > 8) { peers.delete(id); paintLobby(); } }
   if (G?.host && G.over && !G.solo && t - G.overT < 6) G.broadcast(t); // un invité en retard voit quand même la fin
   if (!G || $('hud').hidden) return; G.tick(dt); if (!G) return; const V = G.view, h = V.heroes[G.me]; if (!h) return; events(); let aim = null;
-  if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind', 'parry', 'blink', 'reap'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r, timing(s)); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage', 'portal', 'hole'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : s.k === 'hook' ? s.w : 1 }; } }
+  if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind', 'parry', 'blink', 'reap'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage', 'portal', 'hole'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : s.k === 'hook' ? s.w : 1 }; } }
   R.frame(V, G.me, G.seats, dt, aim); if (tick) { paint(); minimap(); } if (V.step === P.END && !G.over) { doneId = G.id; finish(); }
 }
 (async () => {
