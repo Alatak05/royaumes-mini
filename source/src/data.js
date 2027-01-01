@@ -8,7 +8,7 @@ export const XP = [30, 120, 270, 750], GOLD = [80, 160, 320, 800], XP_HERO = 120
 // Dix-huit héros. rk : rang, cost : prix en or, le même pour tout un rang, car les classes d'un rang se valent. Équilibre mesuré par `node tests/equilibre.mjs` : 45 à 55 % de victoires en équipes mélangées. Tout le monde commence avec le premier.
 export const CLS = [
   { n: 'Chevalier', rk: 0, cost: 0, role: 'Solide, au contact', hp: 6650, spd: 5.7, r: .62, col: '#c9d3e0', atk: { n: 'Épée', d: 'Tranche les ennemis devant toi', k: 'melee', dmg: 410, cd: .62, range: 2.7, arc: 1.15 },
-    s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 670, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 5, heal: .3 } },
+    s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 670, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 3, heal: .3 } },
   { n: 'Magicien', rk: 0, cost: 350, role: 'Explosions à distance', hp: 4900, spd: 5.9, r: .55, col: '#ff7a2f', atk: { n: 'Étincelle', d: 'Lance un projectile de feu', k: 'shot', dmg: 440, cd: .68, range: 8.5, v: 17, look: 0 },
     s: { n: 'Boule de feu', d: 'Explose en touchant', cd: 6, k: 'shot', dmg: 1140, range: 10, v: 14, look: 1, splash: 2.6, r: .5 }, u: { n: 'Givre', d: 'Gèle tout autour de toi', k: 'nova', r: 5, dmg: 900, stun: 2 } },
   { n: 'Archer', rk: 0, cost: 350, role: 'Tire très loin', hp: 4200, spd: 6.1, r: .55, col: '#4fbf4a', atk: { n: 'Flèche', d: 'Tire très loin et très vite', k: 'shot', dmg: 350, cd: .55, range: 10.5, v: 24, look: 5 },
@@ -76,27 +76,31 @@ export const K = {
   cheval: { n: 'Cheval de bois', army: 1, walls: 1, hp: 12500, dmg: 1000, cd: 1.8, reach: 1.9, spd: 2.4, r: 1.4, ag: 0, h: 3.6 },
   // Le boss : un seul par partie, au centre, dès le farm qui suit la deuxième bataille. Il reste jusqu'à sa mort.
   boss: { n: 'Le Colosse', b: 2, rk: 3, extra: 1, hp: 60000, dmg: 620, cd: 1.5, reach: 2.6, spd: 3.4, r: 2.1, ag: 11, h: 5.2, sp: { k: 'slam', cd: 5, dmg: 950, rad: 5.5, w: 1 }, sp2: { k: 'charge', cd: 5, dmg: 900, dist: 12, w: .9 } },
-  coeur: { n: 'Cœur', hp: 22000, dmg: 780, cd: .6, range: 9, v: 18, look: 7, spd: 0, r: 1.5, ag: 9, h: 3.2 },
+  coeur: { n: 'Cœur', hp: 33000, dmg: 780, cd: .6, range: 9, v: 18, look: 7, spd: 0, r: 1.5, ag: 9, h: 3.2 },
 };
 export const KN = Object.keys(K); KN.forEach((k, i) => { K[k].i = i; K[k].key = k; });
 
 // Dans l'arène, dégâts et soins des héros sont réduits : un combat dure assez longtemps pour esquiver et jouer ses sorts.
 export const ARENA_DMG = .4;
-// Quatre étapes, comme dans la version Mytho : farm, puis combat d'équipe dans l'arène.
+// Chaque manche : farm, puis combat d'équipe dans l'arène. Les manches s'enchaînent sans limite jusqu'à la chute d'un château.
 export const STAGES = [
   { farm: 'Baby Jo en approche', battle: 'La Bataille de Baby Jo', focus: 0, q: [8, 4, 2, 1], respawn: 5, horse: 1 },
   { farm: 'Testo en approche', battle: 'La Bataille des Hommes', focus: 1, q: [8, 4, 2, 1], respawn: 7, horse: 1.35 },
   { farm: 'JawLine en approche', battle: 'La Bataille des Giga Chad', focus: 2, q: [8, 4, 2, 1], respawn: 9, horse: 1.8 },
   { farm: 'Poire au p\'tit déj', battle: 'La Guerre des Dieux', focus: 2, q: [8, 4, 2, 1], respawn: 11, horse: 2.6 },
 ];
+// Après la 4e manche, tout reste pareil sauf le cheval gagné, de plus en plus fort : une partie finit donc toujours.
+export const stageOf = n => n < STAGES.length ? STAGES[n] : { ...STAGES[3], horse: STAGES[3].horse * 1.35 ** (n - 3) };
 export const BOSS = { stage: 2, after: 5, bonus: .25, time: 120 }; // after : secondes de farm avant son arrivée ; time : durée du bonus, comptée quand on joue
-export const P = { COUNT: 0, FARM: 1, PREP: 2, INTRO: 3, FIGHT: 4, RESULT: 5, ASSAULT: 6, END: 7 };
-export const TIME = { COUNT: 4, FARM: 120, PREP: 5, INTRO: 3.5, FIGHT: 90, RESULT: 4, ASSAULT: 80 };
+export const P = { COUNT: 0, FARM: 1, PREP: 2, INTRO: 3, FIGHT: 4, RESULT: 5, END: 7 };
+export const TIME = { COUNT: 4, FARM: 120, PREP: 5, INTRO: 3.5, FIGHT: 90, RESULT: 4 };
 export const SHOP = [
   { n: 'Armes', d: '+8 % de dégâts pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'sword' },
   { n: 'Armures', d: '+8 % de vie pour l\'équipe', cost: [500, 1000, 1700, 2500, 3500], ic: 'armor' },
   { n: 'Château', d: 'Cœur réparé et +15 % de vie', cost: [600, 1200, 1900, 2800, 3800], ic: 'castle' },
-  { n: 'Cheval de bois', d: 'Attaque le Cœur ennemi. Plus il est cher, plus il a de vie', cost: [1200, 1600, 2100, 2700, 3400], ic: 'horse' },
+  { n: 'Cheval de bois', d: 'Attaque le Cœur. Plus cher, plus de vie', cost: [1200, 1600, 2100, 2700, 3400], ic: 'horse' },
 ];
+// Prix du prochain achat ; les chevaux s'achètent sans limite, 700 or de plus à chaque fois.
+export const priceOf = (i, n) => SHOP[i]?.cost[n] ?? (i === 3 ? 3400 + 700 * (n - 4) : undefined);
 // Apparence des tirs : couleur, taille, allongement.
 export const LOOK = [['#ffb13b', .3, 1.4], ['#ff5a1f', .55, 1.3], ['#c04bff', .26, 1.4], ['#ffe27a', .62, 1], ['#5fd8ff', .36, 1.8], ['#fff0c9', .15, 4.5], ['#7dff6b', .32, 1.4], ['#8f7bff', .34, 1.5], ['#b9b3a6', .24, 1], ['#ffd23b', .38, 1.2], ['#8b8f99', .75, 1], ['#a6e22e', .3, 1.3], ['#4a4560', .4, 1], ['#fff3a8', .3, 2.8], ['#ff8a2a', .24, 2.6], ['#5fe0c8', .4, 1.1], ['#d6fbff', .55, .7], ['#8a3dff', .5, 1.1]];

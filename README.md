@@ -1,6 +1,6 @@
 # Royaumes des Dômes Mini
 
-Jeu mobile en 2 contre 2, dans le navigateur. Quatre étapes : 2 min de farm, puis un combat dans l'arène.
+Jeu mobile en 2 contre 2, dans le navigateur. Chaque manche : 2 min de farm, puis un combat dans l'arène. Les manches s'enchaînent sans limite jusqu'à la destruction d'un château.
 
 Le site publié est à la racine. Le code est dans `source/` ; les chemins ci-dessous partent de là.
 

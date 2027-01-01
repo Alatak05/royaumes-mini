@@ -1,7 +1,7 @@
 // La partie : tout est décidé ici, sur un seul téléphone (l'hôte). Aucun affichage, donc testable sous Node.
 import { cellAt, solid, inBush, biomeOf, collide, steer, clearShot, ARENA, HEART_X, X0, Y0, T, COLS, MAP_ROWS, grid } from './map.js';
 import { autoAim } from './aim.js';
-import { CLS, K, KN, STAGES, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, BOSS, ARENA_DMG, rankOf } from './data.js';
+import { CLS, K, KN, stageOf, priceOf, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, BOSS, ARENA_DMG, rankOf } from './data.js';
 
 const R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const pick = a => a[R() * a.length | 0];
@@ -26,7 +26,7 @@ export class Sim {
       h.mhp = h.hp = this.hpMax(h); h.r = CLS[h.cls].r; this.units.set(i, h); return h;
     });
     this.hearts = [0, 1].map(t => { const u = this.mk('coeur', t, t ? HEART_X : -HEART_X, 0, { id: 4 + t }); return u; });
-    for (const b of [0, 1]) for (let r = 0; r < 4; r++) for (let i = 0; i < STAGES[0].q[r]; i++) this.spawnWild(b, r);
+    for (const b of [0, 1]) for (let r = 0; r < 4; r++) for (let i = 0; i < stageOf(0).q[r]; i++) this.spawnWild(b, r);
   }
   // ---------- créations ----------
   mk(key, team, x, y, o = {}) {
@@ -51,7 +51,7 @@ export class Sim {
   soul(h, n) { if (h && CLS[h.cls].atk.soul) h.souls = Math.min(10, (h.souls || 0) + n); }
   refresh(h) { const f = h.hp / h.mhp; h.mhp = this.hpMax(h); h.hp = Math.round(h.mhp * f); h.r = CLS[h.cls].r; }
   get frozen() { return this.step >= P.INTRO && this.step <= P.RESULT; }
-  get playing() { return this.step === P.FARM || this.step === P.FIGHT || this.step === P.ASSAULT; }
+  get playing() { return this.step === P.FARM || this.step === P.FIGHT; }
   // Qui peut être touché en ce moment ?
   hittable(u) { if (u.hp <= 0) return false; if (isHero(u)) return !u.dead && !u.out && u.invul <= 0 && !(u.roll > 0); return !this.frozen || u.own >= 0; }
   foe(a, b) { return a.team !== b.team && this.hittable(b); }
@@ -90,7 +90,7 @@ export class Sim {
     if (isHero(u)) {
       u.d++; u.souls = 0; this.soul(h, 3); for (const p of [...this.units.values()]) if (p.own === u.id) this.drop(p);
       if (h) { h.k++; this.gain(h, XP_HERO); }
-      if (this.step === P.FIGHT) u.out = 1; else u.dead = STAGES[this.stage].respawn;
+      if (this.step === P.FIGHT) u.out = 1; else u.dead = stageOf(this.stage).respawn;
       return;
     }
     this.drop(u);
@@ -117,7 +117,7 @@ export class Sim {
   }
   // ---------- étapes ----------
   go(step) {
-    this.step = step; this.left = TIME[KEYS[step]] || 0; this.shots = []; this.later = []; const st = STAGES[this.stage];
+    this.step = step; this.left = TIME[KEYS[step]] || 0; this.shots = []; this.later = [];
     const clean = () => { for (const u of [...this.units.values()]) if (u.own >= 0) this.drop(u); this.zones = []; };
     if (step === P.FARM) this.say('farm', this.stage);
     if (step === P.PREP) { clean(); for (const u of [...this.units.values()]) if (u.key && K[u.key].army && u.team < 2 && u.key !== 'coeur') this.drop(u); for (const h of this.heroes) this.home(h); this.say('prep', this.stage); }
@@ -125,7 +125,6 @@ export class Sim {
     if (step === P.INTRO || step === P.FIGHT) for (const h of this.heroes) { h.cdS = h.cdA = h.cdR = 0; h.sup = 50; } // combat à égalité : sort et roulade prêts, super à moitié chargé
     if (step === P.FIGHT) this.say('fight');
     if (step === P.RESULT) { if (this.winner >= 0) this.teams[this.winner].wins++; this.say('won', this.winner); }
-    if (step === P.ASSAULT) { this.say('assault'); this.waveT = 0; }
     if (step === P.END) this.say('end', this.winner);
   }
   // Rien ne suit un héros d'une phase à l'autre : ni poison, ni étourdissement, ni bonus de sort.
@@ -147,29 +146,25 @@ export class Sim {
       const al = [0, 0], hp = [0, 0]; for (const h of this.heroes) if (!h.out) { al[h.team]++; hp[h.team] += h.hp / h.mhp; }
       if (!al[0] || !al[1] || this.left <= 0) { this.winner = !al[0] && !al[1] ? -1 : !al[0] ? 1 : !al[1] ? 0 : Math.abs(hp[0] - hp[1]) < .02 ? -1 : hp[0] > hp[1] ? 0 : 1; this.go(P.RESULT); }
     } else if (this.step === P.RESULT && this.left <= 0) {
-      const w = this.winner, mul = STAGES[this.stage].horse; this.winner = -1; for (const h of this.heroes) this.home(h);
-      if (this.stage < STAGES.length - 1) { this.stage++; this.cull(); this.go(P.FARM); } else this.go(P.ASSAULT);
+      const w = this.winner, mul = stageOf(this.stage).horse; this.winner = -1; for (const h of this.heroes) this.home(h);
+      this.stage++; this.go(P.FARM);
       if (w >= 0) this.army(w, mul);
-    } else if (this.step === P.ASSAULT) {
-      if ((this.waveT -= dt) <= 0) { this.waveT = 20; for (const t of [0, 1]) for (let i = 0; i < 3; i++) this.mk('soldat', t, (t ? 1 : -1) * 36, (i - 1) * 2, { mh: 1.8, md: 1.8 }); }
-      if (this.left <= 0) { const a = this.hearts.map(h => h.hp / h.mhp), g = this.teams.map(t => t.wins); this.winner = Math.abs(a[0] - a[1]) > .001 ? (a[0] > a[1] ? 0 : 1) : g[0] !== g[1] ? (g[0] > g[1] ? 0 : 1) : -1; this.go(P.END); }
     }
   }
-  cull() { }
   wildSpawn(dt) {
     if (!this.bossCame && this.step === P.FARM && this.stage >= BOSS.stage && this.left < TIME.FARM - BOSS.after) { this.bossCame = true; this.mk('boss', 2, 0, 0); this.say('boss'); }
     if (this.step !== P.FARM || (this.spawnT -= dt) > 0) return; this.spawnT = 1.1; const n = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (const u of this.units.values()) if (u.team === 2 && u.key && !K[u.key].extra) n[K[u.key].b][K[u.key].rk]++;
-    for (const b of [0, 1]) { let best = -1, gap = 0; STAGES[this.stage].q.forEach((q, r) => { if (q && 1 - n[b][r] / q > gap) { gap = 1 - n[b][r] / q; best = r; } }); if (best >= 0) this.spawnWild(b, best); }
+    for (const b of [0, 1]) { let best = -1, gap = 0; stageOf(this.stage).q.forEach((q, r) => { if (q && 1 - n[b][r] / q > gap) { gap = 1 - n[b][r] / q; best = r; } }); if (best >= 0) this.spawnWild(b, best); }
   }
   // ---------- achats et objets ----------
   atHome(h) { return this.step === P.PREP || (this.step !== P.END && !this.frozen && !h.dead && Math.abs(h.x - (h.team ? 1 : -1) * HEART_X) < 10 && Math.abs(h.y) < 8); }
   buy(h, i) {
-    const t = this.teams[h.team], c = SHOP[i]?.cost[t.up[i]]; if (!c || h.gold < c || !this.atHome(h) || (i === 3 && this.step !== P.FARM && this.step !== P.ASSAULT)) return false;
+    const t = this.teams[h.team], c = priceOf(i, t.up[i]); if (!c || h.gold < c || !this.atHome(h) || (i === 3 && this.step !== P.FARM)) return false;
     h.gold -= c; t.up[i]++; this.ev('b', h.id, i, t.up[i]);
     if (i === 1) for (const a of this.heroes) if (a.team === h.team) this.refresh(a);
     if (i === 2) { const H = this.hearts[h.team]; H.mhp = Math.round(K.coeur.hp * (1 + .15 * t.up[2])); H.hp = Math.min(H.mhp, H.hp + H.mhp * .35 | 0); }
-    if (i === 3) this.army(h.team, STAGES[this.stage].horse * .8, 2, c / SHOP[3].cost[0]);
+    if (i === 3) this.army(h.team, stageOf(this.stage).horse * .8, 2, c / SHOP[3].cost[0]);
     return true;
   }
   // Une classe payée reste à toi : tu peux y revenir gratuitement au château.
@@ -447,12 +442,12 @@ export class Sim {
     }
   }
   plan(h, c, B) {
-    const team = this.teams[h.team], save = this.stage === 3 && this.step === P.FARM && rankOf(h.cls) < 3; // Dernière étape : chacun économise pour une classe S.
+    const team = this.teams[h.team], save = this.stage >= 3 && this.step === P.FARM && rankOf(h.cls) < 3; // À partir de la 4e manche, chacun économise pour une classe S.
     if ((this.step === P.PREP || (this.step === P.FARM && this.atHome(h))) && this.t - (B.buy || 0) > 2) {
       const up = CLS.map((c, i) => i).filter(i => CLS[i].rk > rankOf(h.cls) && CLS[i].cost <= h.gold), top = Math.max(...up.map(rankOf));
       if (up.length) { B.buy = this.t; this.become(h, pick(up.filter(i => rankOf(i) === top))); return void (B.t = 0); }
     }
-    if (this.step === P.PREP || (this.step === P.FARM && this.atHome(h))) if (!save && this.t - (B.buy || 0) > 2) { B.buy = this.t; const opts = [0, 1, 2, 3].filter(i => SHOP[i].cost[team.up[i]] <= h.gold); const H = this.hearts[h.team]; if (opts.length) this.buy(h, H.hp < H.mhp * .5 && opts.includes(2) ? 2 : pick(opts)); }
+    if (this.step === P.PREP || (this.step === P.FARM && this.atHome(h))) if (!save && this.t - (B.buy || 0) > 2) { B.buy = this.t; const opts = [0, 1, 2, 3].filter(i => priceOf(i, team.up[i]) <= h.gold); const H = this.hearts[h.team]; if (opts.length) this.buy(h, H.hp < H.mhp * .5 && opts.includes(2) ? 2 : pick(opts)); }
     if (this.step === P.FIGHT) { let b = null, s = 1e9; for (const u of this.units.values()) if (this.foe(h, u) && !(this.hidden(u, h) && dist(u, h) > 9)) { const v = dist(h, u) + (isHero(u) ? u.hp / u.mhp * 4 : 3); if (v < s) { s = v; b = u; } } B.goal = b ? { u: b } : null; return; }
     if (!this.playing) return void (B.goal = null);
     const low = h.hp / h.mhp, b0 = base(h.team), mine = this.hearts[h.team];
@@ -461,8 +456,9 @@ export class Sim {
     let foeH = null, fd = 9; for (const u of this.heroes) if (this.foe(h, u) && !this.hidden(u, h) && dist(h, u) < fd && u.hp / u.mhp < low + .25 && u.lvl <= h.lvl + 3) { fd = dist(h, u); foeH = u; }
     if (foeH) return void (B.goal = { u: foeH });
     let sg = null, sd = 1e9; for (const u of this.units.values()) if (u.key && K[u.key].army && u.team !== h.team && dist(u, mine) < 40) { const d = dist(u, h) - (u.key === 'cheval' ? 6 : 0); if (d < sd) { sd = d; sg = u; } }
-    if (sg && (this.step === P.ASSAULT || h.slot === 0 || dist(sg, mine) < 14)) return void (B.goal = { u: sg });
-    if (this.step === P.ASSAULT) { const H = this.hearts[1 - h.team], hs = [...this.units.values()].find(u => u.team === h.team && u.key === 'cheval'); if (hs && dist(hs, H) > 12) return void (B.goal = { k: 'go', x: hs.x + (h.team ? -2 : 2), y: hs.y + (h.slot ? 2.5 : -2.5) }); return void (B.goal = { u: H }); }
+    if (sg && (h.slot === 0 || dist(sg, mine) < 14)) return void (B.goal = { u: sg });
+    const hs = this.stage >= 5 && [...this.units.values()].find(u => u.team === h.team && u.key === 'cheval'); // en fin de partie, les bots attaquent avec leur cheval
+    if (hs) { const H = this.hearts[1 - h.team]; if (dist(hs, H) > 12) return void (B.goal = { k: 'go', x: hs.x + (h.team ? -2 : 2), y: hs.y + (h.slot ? 2.5 : -2.5) }); return void (B.goal = { u: H }); }
     if (h.gold > (save ? 5000 : 1800) && this.left > 25) return void (B.goal = { k: 'go', x: b0.x, y: 0 });
     const boss = this.step === P.FARM && [...this.units.values()].find(u => u.key === 'boss'); // Les bots y vont à la fin du farm, ou dès qu'un coéquipier l'attaque.
     if (boss && low > .5 && (this.left < 70 || boss.hp < boss.mhp * .35 || this.heroes.some(a => a !== h && a.team === h.team && !a.dead && dist(a, boss) < 9))) return void (B.goal = { u: boss });
@@ -470,7 +466,7 @@ export class Sim {
     // Monstres trop forts pour ce bot : il ne les attaque pas, et rentre au château s'ils le poursuivent.
     const tough = [...this.units.values()].filter(u => { const k = K[u.key]; return u.team === 2 && u.key !== 'boss' && !k.extra && k.dmg / k.cd * u.hp / power > h.mhp * .8; });
     if (tough.some(u => u.tgt === h || u.tgt?.id === h.id)) return void (B.goal = { k: 'go', x: b0.x, y: 0 });
-    for (const u of this.units.values()) if (u.team === 2 && u.key !== 'boss') { const k = K[u.key], time = u.hp / power; if (time > 24 + h.lvl) continue; if (tough.includes(u)) continue; const v = (k.extra ? 15 : XP[k.rk]) * (k.rk === STAGES[this.stage].focus ? 1.6 : 1) / (time + dist(h, u) / 4.5 + 1.2) + (B.goal?.u === u ? 3 : 0) - (Math.sign(u.y) !== (h.slot ? 1 : -1) ? .8 : 0) - (u.x * (h.team ? -1 : 1) > 8 ? 3 : 0); if (v > bs) { bs = v; best = u; } }
+    for (const u of this.units.values()) if (u.team === 2 && u.key !== 'boss') { const k = K[u.key], time = u.hp / power; if (time > 24 + h.lvl) continue; if (tough.includes(u)) continue; const v = (k.extra ? 15 : XP[k.rk]) * (k.rk === stageOf(this.stage).focus ? 1.6 : 1) / (time + dist(h, u) / 4.5 + 1.2) + (B.goal?.u === u ? 3 : 0) - (Math.sign(u.y) !== (h.slot ? 1 : -1) ? .8 : 0) - (u.x * (h.team ? -1 : 1) > 8 ? 3 : 0); if (v > bs) { bs = v; best = u; } }
     B.goal = best ? { u: best } : { k: 'go', x: b0.x * .3, y: h.slot ? 16 : -16 };
   }
 
@@ -486,12 +482,12 @@ export class Sim {
   // Un autre téléphone reprend la partie à partir du dernier état reçu.
   static restore(seats, V) {
     const s = new Sim(seats); for (const id of [...s.units.keys()]) if (id > 5) s.units.delete(id);
-    s.t = V.t; s.evId = V.lastEv + 50; [s.stage, s.step, s.left, s.winner] = V.p; s.waveT = 10;
+    s.t = V.t; s.evId = V.lastEv + 50; [s.stage, s.step, s.left, s.winner] = V.p; 
     V.g.forEach((g, i) => { s.teams[i] = { wins: g[0], up: g.slice(1, 5), boss: g[5] }; });
     V.heroes.forEach((v, i) => { const h = s.heroes[i]; Object.assign(h, { cls: v.cls, has: v.has, lvl: v.lvl, x: v.x, y: v.y, tp: v.tp, k: v.k, d: v.d, dmgOut: v.dmgOut, gold: v.purse, goldOut: v.gold, souls: v.souls || 0, sup: v.sup, cdS: v.cdS, dead: v.dead, out: v.fl & 128 ? 1 : 0, r: CLS[v.cls].r }); h.mhp = s.hpMax(h); h.hp = h.dead || h.out ? 0 : Math.min(h.mhp, Math.max(1, v.hp)); h.xp = v.xp / 100 * xpNeed(v.lvl); });
-    for (const v of V.units.values()) { const k = KN[v.kind]; if (k === 'coeur') { const H = s.hearts[v.team]; H.hp = v.hp; H.mhp = v.mhp; continue; } const u = s.mk(k, v.team, v.x, v.y, { id: v.id, own: v.own, mh: v.mhp / K[k].hp, md: v.own >= 0 || K[k].army ? Math.min(v.mhp / K[k].hp, k === 'cheval' ? STAGES[V.p[0]].horse : 99) : 1 }); u.hp = v.hp; s.next = Math.max(s.next, v.id + 1000); }
+    for (const v of V.units.values()) { const k = KN[v.kind]; if (k === 'coeur') { const H = s.hearts[v.team]; H.hp = v.hp; H.mhp = v.mhp; continue; } const u = s.mk(k, v.team, v.x, v.y, { id: v.id, own: v.own, mh: v.mhp / K[k].hp, md: v.own >= 0 || K[k].army ? Math.min(v.mhp / K[k].hp, k === 'cheval' ? stageOf(V.p[0]).horse : 99) : 1 }); u.hp = v.hp; s.next = Math.max(s.next, v.id + 1000); }
     s.bossCame = s.stage > BOSS.stage || s.teams.some(t => t.boss > 0) || [...s.units.values()].some(u => u.key === 'boss') || (s.stage === BOSS.stage && (s.step !== P.FARM || s.left < TIME.FARM - BOSS.after)); return s;
   }
 }
-const KEYS = ['COUNT', 'FARM', 'PREP', 'INTRO', 'FIGHT', 'RESULT', 'ASSAULT', 'END'];
+const KEYS = ['COUNT', 'FARM', 'PREP', 'INTRO', 'FIGHT', 'RESULT', '', 'END'];
 const flags = u => (u.stun > 0 ? 1 : 0) | (u.slow > 0 || u.pois > 0 ? 2 : 0) | (u.frog > 0 ? 4 : 0) | (u.guard > 0 ? 8 : 0) | (u.titan > 0 ? 16 : 0) | (u.invul > 0 ? 32 : 0) | (u.hid > 0 ? 64 : 0) | (u.out ? 128 : 0) | (u.mv ? 512 : 0) | (u.act ? 1024 : 0) | (u.whirl > 0 ? 2048 : 0) | (u.rage > 0 ? 4096 : 0) | (u.phx > 0 ? 8192 : 0) | (u.parry > 0 ? 16384 : 0) | (u.blade > 0 ? 32768 : 0);
