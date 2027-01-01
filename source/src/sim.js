@@ -85,7 +85,7 @@ export class Sim {
   // raw : soin déjà proportionnel aux dégâts, donc pas réduit une seconde fois dans l'arène.
   heal(u, n, raw) { if (u.hp <= 0 || u.dead || K[u.key]?.keep) return; if (this.step === P.FIGHT && isHero(u) && !raw) n *= ARENA_DMG; n = Math.min(Math.round(n), u.mhp - u.hp); if (n > 0) { u.hp += n; this.ev('h', u.id, n); } }
   area(src, x, y, r, dmg, o = {}) { for (const u of [...this.units.values()]) if (this.foe(src, u) && this.near(src, u, x, y, r + u.r * .85)) { this.hurt(u, dmg, src); if (o.stun) this.stun(u, o.stun, o.frog); if (o.slow) u.slow = Math.max(u.slow || 0, o.slow); } }
-  stun(u, t, frog) { if (u.key === 'coeur' || u.key === 'cheval' || u.guard > 0 || u.titan > 0 || u.stone > 0 || u.parry > 0 || u.blade > 0) return; if (u.key && K[u.key].rk === 3) t *= .4; u.stun = Math.max(u.stun, t); u.wind = 0; u.act = null; if (frog) u.frog = t; }
+  stun(u, t, frog) { if (u.key === 'coeur' || u.key === 'cheval' || u.firm > 0 || u.titan > 0 || u.stone > 0 || u.parry > 0 || u.blade > 0) return; if (u.key && K[u.key].rk === 3) t *= .4; u.stun = Math.max(u.stun, t); u.wind = 0; u.act = null; if (frog) u.frog = t; }
   die(u, src, h) {
     u.hp = 0; this.ev('k', u.id, isHero(u) ? 200 + u.cls : K[u.key].i, +u.x.toFixed(1), +u.y.toFixed(1), h ? h.id : -1);
     if (isHero(u)) {
@@ -132,7 +132,7 @@ export class Sim {
     if (step === P.END) this.say('end', this.winner);
   }
   // Rien ne suit un héros d'une phase à l'autre : ni poison, ni étourdissement, ni bonus de sort.
-  cure(h) { h.stun = h.slow = h.frog = h.pois = h.hid = h.phx = h.guard = h.titan = h.rage = h.whirl = h.parry = h.blade = h.stone = h.shield = 0; h.pend = null; }
+  cure(h) { h.stun = h.slow = h.frog = h.pois = h.hid = h.phx = h.guard = h.firm = h.titan = h.rage = h.whirl = h.parry = h.blade = h.stone = h.shield = 0; h.pend = null; }
   home(h) { h.dead = h.out = 0; this.cure(h); h.hp = h.mhp; const b = base(h.team); this.warp(h, b.x, h.slot ? 2.5 : -2.5); }
   warp(h, x, y) { h.x = x; h.y = y; h.tp = (h.tp + 1) % 1000; h.dash = h.sw = null; h.past = []; if (h.hist) h.hist.length = 0; h.br.goal = null; if (h.inp) h.inp.fire = 0; }
   army(team, mul, n = 4, life = 1) { // life : vie du cheval en plus, selon le prix payé
@@ -216,7 +216,7 @@ export class Sim {
   shoot(src, s, a, dmg, home = null) {
     const n = s.count || 1;
     for (let i = 0; i < n; i++) {
-      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set(), home, tp: home?.tp, mend: s.mend, boom: s.boom && isHero(src) ? s.boom : 0 }; if (home) sh.left = 60;
+      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set(), home, tp: home?.tp, boom: s.boom && isHero(src) ? s.boom : 0 }; if (home) sh.left = 60;
       this.shots.push(sh); this.ev('s', sh.id, +sh.x.toFixed(1), +sh.y.toFixed(1), +b.toFixed(3), sh.v, sh.left, sh.look, isHero(src) ? src.id : -1, home ? home.id : -1);
     }
   }
@@ -267,8 +267,8 @@ export class Sim {
       case 'judge': for (const u of [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && dist(u, h) < s.r).sort((a, b) => real(b) - real(a) || b.hp - a.hp).slice(0, s.max)) { const x = u.x, y = u.y; this.ev('w', 0, +x.toFixed(1), +y.toFixed(1), 1.6, s.wait, 0, h.team); this.later.push({ t: s.wait, f: () => { this.ev('j', +x.toFixed(1), +y.toFixed(1)); if (this.units.has(u.id) && this.foe(h, u) && Math.hypot(u.x - x, u.y - y) < 1.7 + u.r) this.hurt(u, s.dmg * mul, h); } }); } break;
       case 'stealth': h.hid = s.t; for (const u of this.units.values()) if (u.tgt === h) u.tgt = null; fx(5, h.x, h.y, 1.5); break;
       case 'nova': fx(s.look ?? 2, h.x, h.y, s.r); this.area(h, h.x, h.y, s.r, s.dmg * mul, s); break;
-      case 'taunt': fx(1, h.x, h.y, s.r); h.guard = Math.max(h.guard, s.t); this.area(h, h.x, h.y, s.r, s.dmg * mul, s); for (const u of this.units.values()) if (!isHero(u) && this.foe(h, u) && dist(u, h) < s.r + 3) u.tgt = h; break;
-      case 'wall': fx(3, h.x, h.y, s.r); for (const a of this.heroes) if (a.team === h.team && !a.dead && !a.out && dist(a, h) < s.r) { a.guard = Math.max(a.guard, s.t); this.heal(a, a.mhp * s.heal); } break;
+      case 'taunt': fx(1, h.x, h.y, s.r); h.guard = Math.max(h.guard, s.t); h.firm = Math.max(h.firm || 0, s.t); this.area(h, h.x, h.y, s.r, s.dmg * mul, s); for (const u of this.units.values()) if (!isHero(u) && this.foe(h, u) && dist(u, h) < s.r + 3) u.tgt = h; break;
+      case 'wall': fx(3, h.x, h.y, s.r); for (const a of this.heroes) if (a.team === h.team && !a.dead && !a.out && dist(a, h) < s.r) { a.guard = Math.max(a.guard, s.t); a.firm = Math.max(a.firm || 0, s.t); this.heal(a, a.mhp * s.heal); } break;
       case 'zone': this.zones.push({ id: this.next++, look: s.look, x: X, y: Y, r: s.r, t: s.t, dps: s.dps * mul, src: h, tick: 0 }); break;
       case 'meteor': this.ev('w', 0, +X.toFixed(1), +Y.toFixed(1), s.r, s.wait, 0, h.team); this.later.push({ t: s.wait, f: () => { fx(4, X, Y, s.r); this.area(h, X, Y, s.r, s.dmg * mul, s); } }); break;
       case 'chain': {
@@ -346,7 +346,6 @@ export class Sim {
     const d = s.v * dt; let n = Math.ceil(d / .5);
     while (n--) {
       const q = d / Math.ceil(d / .5); s.x += s.dx * q; s.y += s.dy * q; s.left -= q; const v = cellAt(s.x, s.y); let end = s.left <= 0 || v === 1 || v === 9 || this.zones.some(z => z.wall && z.src.team !== s.team && wallAt(z, s.x, s.y));
-      if (s.mend) for (const a of this.heroes) if (a.team === s.team && a !== s.src && !a.dead && !a.out && !s.hit.has('a' + a.id) && Math.hypot(a.x - s.x, a.y - s.y) < a.r + s.r + .3) { s.hit.add('a' + a.id); this.heal(a, s.dmg * s.mend); }
       if (!end) for (const u of this.units.values()) if (u.team !== s.team && !s.hit.has(u.id) && this.near(s.src, u, s.x, s.y, u.r + s.r + (isHero(u) && isHero(s.src) ? .15 : 0))) {
         if (!this.hittable(u)) { this.dodged(s.src, u); continue; }
         s.hit.add(u.id); if (!s.splash) { this.hurt(u, s.dmg, s.src); if (s.stun) this.stun(u, s.stun); if (s.poison) { u.pois = 4; u.poisN = s.poison; u.poisS = s.src; } }
@@ -364,7 +363,7 @@ export class Sim {
       if (!fp) { p.x -= ux * w; p.y -= uy * w; collide(p, Math.min(p.r, .9)); } if (!fq) { q.x += ux * w; q.y += uy * w; collide(q, Math.min(q.r, .9)); }
     }
   }
-  status(u, dt) { for (const k of ['stun', 'slow', 'frog', 'guard', 'titan', 'invul', 'hid', 'cdA', 'cdS', 'cdR', 'roll', 'whirl', 'rage', 'phx', 'parry', 'blade', 'stone', 'shT']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt); if (u.shield > 0 && !(u.shT > 0)) u.shield = 0; if (u.pois > 0) { const b = Math.ceil(u.pois); u.pois -= dt; if (Math.ceil(u.pois) < b) this.hurt(u, u.poisN, u.poisS); } }
+  status(u, dt) { for (const k of ['stun', 'slow', 'frog', 'guard', 'firm', 'titan', 'invul', 'hid', 'cdA', 'cdS', 'cdR', 'roll', 'whirl', 'rage', 'phx', 'parry', 'blade', 'stone', 'shT']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt); if (u.shield > 0 && !(u.shT > 0)) u.shield = 0; if (u.pois > 0) { const b = Math.ceil(u.pois); u.pois -= dt; if (Math.ceil(u.pois) < b) this.hurt(u, u.poisN, u.poisS); } }
   hero(h, dt) {
     if (h.dead) { h.dead -= dt; if (h.dead <= 0) { h.dead = 0; this.home(h); h.invul = 1.5; } return; }
     if (h.out) return;

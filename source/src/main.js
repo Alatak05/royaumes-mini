@@ -117,8 +117,7 @@ class Game {
   auto(r) {
     const m = this.my, t = this.seats[this.me].team, V = this.view, L = [], add = (u, rr, hero) => L.push({ x: u.x, y: u.y, r: rr, hero });
     V.heroes.forEach((h, i) => { if (this.seats[i].team !== t && h.vis) add(h, CLS[h.cls].r, true); }); for (const u of V.units.values()) if (u.team !== t && u.hp > 0 && !(V.step === P.FIGHT && u.own < 0)) add(u, K[u.key].r, u.key === 'double');
-    const c = CLS[V.heroes[this.me].cls], hit = autoAim(m.x, m.y, L, r); if (!hit && c.atk.mend) { const i = V.heroes.findIndex((a, i) => i !== this.me && this.seats[i].team === t && a.hp < a.mhp && !(a.dead > 0) && !(a.fl & 128) && Math.hypot(a.x - m.x, a.y - m.y) < r), q = V.heroes[i]; if (q) return { a: Math.atan2(q.y - m.y, q.x - m.x), d: Math.hypot(q.x - m.x, q.y - m.y) }; } // Ange Gardien sans ennemi proche : soigne
-    return hit || { a: m.ang, d: r * .7 };
+    return autoAim(m.x, m.y, L, r) || { a: m.ang, d: r * .7 };
   }
   end() { for (const l of this.links.values()) l.end(); }
 }
@@ -263,7 +262,7 @@ const clearHash = () => { sess.set('rddRoom', ''); try { history.replaceState(nu
 const secs = v => String(v).replace('.', ',') + ' s';
 function facts(s, mul, slot) {
   const o = []; if (s.dmg) o.push(Math.round(s.dmg * mul) + ' dégâts' + (s.count ? ' par ' + (s.unit || 'flèche') : s.bombs ? ' par bombe' : '')); if (s.back && s.k !== 'revive') o.push('renaît avec ' + Math.round(s.back * 100) + ' % de la vie'); if (s.dps) o.push(Math.round(s.dps * mul) + ' dégâts par seconde pendant ' + secs(s.t));
-  if (s.mend) o.push('rend ' + Math.round(s.dmg * s.mend * mul) + ' de vie à ton coéquipier'); if (s.boom) o.push('puis ' + Math.round(s.dmg * s.boom * mul) + ' au retour'); if (s.shield) o.push('bouclier de ' + Math.round(s.shield * mul) + ' pendant ' + secs(s.t)); if (s.k === 'rampart' || s.k === 'golem') o.push('dure ' + secs(s.t));
+  if (s.boom) o.push('puis ' + Math.round(s.dmg * s.boom * mul) + ' au retour'); if (s.shield) o.push('bouclier de ' + Math.round(s.shield * mul) + ' pendant ' + secs(s.t)); if (s.k === 'rampart' || s.k === 'golem') o.push('dure ' + secs(s.t));
   if (s.k === 'giant') o.push(Math.round(K[s.pet].hp * mul) + ' de vie, ' + Math.round(K[s.pet].dmg * mul) + ' dégâts par coup');
   if (s.combo) o.push('lame de vent : ' + Math.round(s.combo.dmg * mul)); if (s.hits) o.push(s.hits + ' coups');
   if (s.heal) o.push('soin de ' + Math.round(s.heal * 100) + ' % de la vie' + (s.k === 'drain' ? ' par ennemi touché' : '')); if (s.steal) o.push('rend ' + Math.round(s.steal * 100) + ' % des dégâts en vie'); if (s.stun) o.push('étourdit ' + secs(s.stun)); o.push(slot === 0 ? 'toutes les ' + secs(s.cd) : slot === 1 ? 'recharge : ' + secs(s.cd) : 'se charge en touchant les ennemis'); const t = o.join(' · '); return t[0].toUpperCase() + t.slice(1);
