@@ -75,7 +75,7 @@ export const K = {
   chevalier: { n: 'Chevalier noir', b: 1, rk: 3, hp: 17500, dmg: 620, cd: 1.1, reach: 2.2, spd: 5.4, r: 1.1, ag: 11, h: 3, sp: { k: 'charge', cd: 6, dmg: 1050, dist: 10, w: .65 } },
   // Alliés invoqués (chiffres de base, puis bonus du maître)
   squel: { n: 'Squelette', pet: 1, hp: 950, dmg: 200, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 5 },
-  geant: { n: 'Squelette géant', pet: 1, keep: 1, size: 2.3, hp: 12000, dmg: 1000, cd: 1.5, reach: 2, spd: 5.6, r: 1.1, ag: 11, h: 3.5 }, // keep : vit jusqu'à sa mort, celle de son maître ou la fin de la phase, et bloque la charge du super
+  geant: { n: 'Squelette géant', pet: 1, keep: 1, size: 2.3, hp: 9600, dmg: 1000, cd: 1.5, reach: 2, spd: 5.6, r: 1.1, ag: 11, h: 3.5 }, // keep : vit jusqu'à sa mort, celle de son maître ou la fin de la phase, et bloque la charge du super
   double: { n: 'Double', pet: 1, hp: 2040, part: .3, dmg: 170, cd: .7, range: 7, v: 19, look: 18, spd: 6, r: .58, ag: 11, h: 2.4, life: 8 }, // affiché comme son maître
   dragon: { n: 'Dragon', pet: 1, hp: 6500, dmg: 620, cd: 1.1, range: 7.5, v: 15, look: 1, splash: 2, spd: 6.3, r: 1.2, ag: 10, h: 2.6, life: 18 },
   tourelle: { n: 'Tourelle', pet: 1, hp: 2000, dmg: 150, cd: .55, range: 8.5, v: 20, look: 12, spd: 0, r: .7, ag: 9.5, h: 1.7, life: 14 },
