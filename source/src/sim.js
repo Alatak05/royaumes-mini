@@ -63,6 +63,7 @@ export class Sim {
     if (u.parry > 0) { // Parade : rien ne passe, et le coup repart vers celui qui l'a donné.
       if (src && src !== u && !(src.parry > 0)) { this.ev('l', +u.x.toFixed(1), +u.y.toFixed(1), +src.x.toFixed(1), +src.y.toFixed(1)); this.hurt(src, n * CLS[u.cls].s.refl, u); } return 0;
     }
+    if (src?.key === 'coeur' && (isHero(u) || u.own >= 0) && !K[u.key]?.army) n *= K.coeur.vsHero; // château : bien plus fort contre les joueurs et leurs invocations que contre l'armée
     if (u.guard > 0) n *= .5; if (u.stone > 0) n *= .7;
     if (this.step === P.FIGHT) n *= ARENA_DMG; // héros et invocations
     if (src && this.teams[src.team]?.boss > 0) n *= 1 + BOSS.bonus; // héros, invocations et armée

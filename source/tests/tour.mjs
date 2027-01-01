@@ -20,4 +20,6 @@ for (const mode of ['court', 'roule sans arrêt', 'invisible', 'squelette', 'che
   at(b, 30, 2); run(.3); ok('château : cible sortie, au suivant', T.tgt === a); at(b, 4); run(.3); s.hurt(T, 100, b); run(.3); ok('château : frapper la base ne change pas la cible', T.tgt === a);
   at(d, 40); s.hurt(d, 100, b); run(.3); ok('château : combat hors zone ignoré', T.tgt === a); a.hp = 0; a.dead = 5; for (let i = 0; i < 9; i++) s.tick(1 / 30); ok('château : cible morte, au suivant', T.tgt === b);
 }
+{ const s = new Sim([0, 1, 0, 1].map((t, i) => ({ pid: 'b' + i, team: t }))); s.step = P.FARM; const T = s.hearts[1], d = (u, m = 1) => { u.hp = u.mhp = 1e6; u.invul = 0; return s.hurt(u, K.coeur.dmg, T); }, pet = k => s.mk(k, 0, 0, 0, { own: 0 }), arm = k => s.mk(k, 0, 0, 0);
+  ok('château : x4 contre joueurs et invocations', [s.heroes[0], pet('squel'), pet('geant'), pet('double')].every(u => d(u) === 3120)); const A = Object.keys(K).filter(k => K[k].army && k !== 'coeur'); ok('château : inchangé contre ' + A.join(', '), A.every(k => d(arm(k)) === 780)); }
 process.exit(ko ? 1 : 0);
