@@ -11,7 +11,7 @@
   <div id="top"><div class="heart h0"><i></i><span></span></div><div id="clock"><b></b><small></small></div><div class="heart h1"><i></i><span></span></div></div>
   <div id="purse"><i class="coin"></i><b>0</b><em id="buff" hidden>+25 % dégâts</em></div>
   <canvas id="map" width="400" height="272"></canvas><button id="quit" aria-label="Quitter">✕</button>
-  <div id="net"></div><div id="banner"><b></b><small></small></div><div id="deadMsg"></div>
+  <b id="roomCode"></b><div id="net"></div><div id="banner"><b></b><small></small></div><div id="deadMsg"></div>
   <button id="act" hidden></button>
   <div id="bS" class="btn"><i class="ring"></i><svg viewBox="0 0 24 24"></svg><span></span></div><div id="bU" class="btn"><i class="ring"></i><svg viewBox="0 0 24 24"></svg></div><div id="bR" class="btn"><i class="ring"></i><svg viewBox="0 0 24 24"></svg><span></span></div><div id="bA" class="btn"><svg viewBox="0 0 24 24"></svg><i class="knob"></i></div>
   <div id="shop" hidden></div>
@@ -19,7 +19,7 @@
 <section id="home" class="screen">
   <h1>Royaumes <br>des Dômes <em>Mini</em></h1>
   <div class="cols"><div class="card"><h2>Tout le monde commence Chevalier</h2><div id="pick"></div><p>Gagne de l'or, puis achète une autre classe au château.</p><button id="infoBtn" class="link">Voir les attaques des 21 classes</button></div>
-  <div class="card"><label for="name">Ton pseudo</label><input id="name" maxlength="12" autocomplete="off" spellcheck="false"><button id="create" class="big">Créer une partie</button>
+  <div class="card"><label for="name">Ton pseudo</label><input id="name" maxlength="12" autocomplete="off" spellcheck="false"><button id="resume" hidden></button><button id="create" class="big">Créer une partie</button>
   <div class="row" id="joinRow"><input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Code de la partie"><button id="join">Rejoindre</button></div><button id="solo" class="alt">Jouer avec des bots</button><p id="homeMsg"></p></div></div>
 </section>
 <section id="lobby" class="screen" hidden>

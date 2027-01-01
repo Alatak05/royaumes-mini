@@ -126,23 +126,26 @@ class Game {
 const pad = { mx: 0, my: 0, fire: false, tap: 0, ax: 0, ay: 0, aim: null, hold: null }, keys = new Set();
 // Comme les sorts, l'attaque se vise doigt appuyé (pad.hold) et part quand on relâche. Elle reste demandée (pad.tap) jusqu'à ce qu'elle parte. pad.fire : tir continu, au clavier seulement.
 const firing = () => pad.fire || now() < pad.tap, buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
+// Le téléphone oublie parfois de dire qu'un doigt est levé (changement de manche, notification, geste du système) : un nouvel appui reprend toujours la main, et une commande que plus aucun doigt ne touche est relâchée.
+const drops = []; let touched = []; const capture = (el, id) => { try { el.setPointerCapture(id); } catch {} }, dropAll = (lost = false) => { for (const [el, f] of drops) if (!lost || !touched.some(t => el.contains(t))) f(); };
+for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { touched = [...e.touches].map(t => t.target); setTimeout(() => dropAll(true), 60); }, { capture: true, passive: true });
 function stick() {
   const z = $('stickZone'), s = $('stick'), k = s.firstElementChild; let id = null, ox, oy, r; const home = () => { s.style.left = s.style.top = ''; s.style.bottom = ''; k.style.transform = ''; };
-  z.onpointerdown = e => { if (id !== null) return; id = e.pointerId; z.setPointerCapture(id); r = s.offsetWidth / 2; ox = Math.max(r * .9, e.clientX); oy = Math.min(innerHeight - r * .7, e.clientY); s.style.left = ox - r + 'px'; s.style.top = oy - r + 'px'; s.style.bottom = 'auto'; };
+  z.onpointerdown = e => { id = e.pointerId; capture(z, id); pad.mx = pad.my = 0; k.style.transform = ''; r = s.offsetWidth / 2; ox = Math.max(r * .9, e.clientX); oy = Math.min(innerHeight - r * .7, e.clientY); s.style.left = ox - r + 'px'; s.style.top = oy - r + 'px'; s.style.bottom = 'auto'; };
   z.onpointermove = e => { if (e.pointerId !== id) return; let x = e.clientX - ox, y = e.clientY - oy; const d = Math.hypot(x, y), m = r * .75; if (d > m) { x *= m / d; y *= m / d; if (d > m * 1.6) { ox += (e.clientX - ox) * (1 - m * 1.6 / d); oy += (e.clientY - oy) * (1 - m * 1.6 / d); s.style.left = ox - r + 'px'; s.style.top = oy - r + 'px'; } } k.style.transform = `translate(${x}px,${y}px)`; const f = Math.min(1, d / m); if (f < .18) pad.mx = pad.my = 0; else { const g = Math.min(1, f * 1.25); pad.mx = x / (d > m ? m : d) * g; pad.my = y / (d > m ? m : d) * g; } };
-  const up = e => { if (e.pointerId !== id) return; id = null; pad.mx = pad.my = 0; home(); }; z.onpointerup = z.onpointercancel = z.onlostpointercapture = up;
+  const drop = () => { if (id === null) return; id = null; pad.mx = pad.my = 0; home(); }, up = e => { if (e.pointerId === id) drop(); }; drops.push([z, drop]); z.onlostpointercapture = up; addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 function aimBtn(el, slot) { // slot 0 : attaque. Appui bref : vers l'ennemi le plus proche. Doigt glissé puis ramené au centre : annulé.
   const key = slot ? 'aim' : 'hold', R0 = () => innerHeight * .2; let id = null, sx, sy;
-  el.onpointerdown = e => { if (id !== null) return; id = e.pointerId; el.setPointerCapture(id); sx = e.clientX; sy = e.clientY; pad[key] = { slot, x: 0, y: 0 }; e.preventDefault(); };
+  drops.push([el, () => { if (id !== null) { id = null; pad[key] = null; } }]); el.onpointerdown = e => { id = e.pointerId; capture(el, id); sx = e.clientX; sy = e.clientY; pad[key] = { slot, x: 0, y: 0 }; e.preventDefault(); };
   el.onpointermove = e => { const a = pad[key]; if (e.pointerId !== id || !a) return; let x = (e.clientX - sx) / R0(), y = (e.clientY - sy) / R0(); const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } if (d < .22) x = y = 0; a.x = x; a.y = y; a.moved ||= d > .3; };
-  el.onpointerup = e => { if (e.pointerId !== id) return; id = null; const a = pad[key]; pad[key] = null; if (!a || !G || (a.moved && !a.x && !a.y)) return; if (slot) G.cast(slot, a.x, a.y); else { pad.ax = a.x; pad.ay = a.y; pad.tap = now() + .24 + Math.min(.9, (G.host ? G.sim.heroes[G.me].cdA : G.my.cdA) || 0); G.inT = 0; } };
+  addEventListener('pointerup', e => { if (e.pointerId !== id) return; id = null; const a = pad[key]; pad[key] = null; if (!a || !G || (a.moved && !a.x && !a.y)) return; if (slot) G.cast(slot, a.x, a.y); else { pad.ax = a.x; pad.ay = a.y; pad.tap = now() + .24 + Math.min(.9, (G.host ? G.sim.heroes[G.me].cdA : G.my.cdA) || 0); G.inT = 0; } });
   el.onpointercancel = el.onlostpointercapture = e => { if (e.pointerId !== id) return; id = null; pad[key] = null; };
 }
 stick(); aimBtn($('bA'), 0); aimBtn($('bS'), 1); aimBtn($('bU'), 2); $('bR').querySelector('svg').innerHTML = ICON.roll; $('bR').onpointerdown = e => { G?.roll(); buzz(8); e.preventDefault(); };
 const keyMove = () => { const k = c => keys.has(c); let x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0), y = (k('KeyS') || k('ArrowDown') ? 1 : 0) - (k('KeyW') || k('ArrowUp') ? 1 : 0); const d = Math.hypot(x, y) || 1; pad.mx = x / d; pad.my = y / d; };
 addEventListener('keydown', e => { if (!G || e.repeat || e.target.tagName === 'INPUT') return; keys.add(e.code); keyMove(); if (e.code === 'Space') { pad.fire = true; pad.ax = pad.ay = 0; e.preventDefault(); } if (e.code === 'KeyE') G.cast(1, 0, 0); if (e.code === 'KeyR') G.cast(2, 0, 0); if (e.code.startsWith('Shift')) G.roll(); if (e.code === 'KeyF' && !$('act').hidden) $('act').click(); });
-addEventListener('keyup', e => { if (!keys.delete(e.code)) return; keyMove(); if (e.code === 'Space') pad.fire = false; }); addEventListener('blur', () => { keys.clear(); pad.mx = pad.my = 0; pad.fire = false; });
+addEventListener('keyup', e => { if (!keys.delete(e.code)) return; keyMove(); if (e.code === 'Space') pad.fire = false; }); addEventListener('blur', () => { keys.clear(); pad.mx = pad.my = 0; pad.fire = false; dropAll(); });
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
 
 // ---------- écrans ----------
@@ -154,7 +157,7 @@ async function wide() { try { if (matchMedia('(pointer:coarse)').matches && !doc
 let wake, waking = false; async function awake(on) { if (!on) { const w = wake; wake = null; try { await w?.release(); } catch {} return; } if (waking || (wake && !wake.released)) return; waking = true; try { wake = await navigator.wakeLock?.request('screen'); } catch {} waking = false; if (!G || G.over) awake(false); }
 document.addEventListener('visibilitychange', () => { R?.pace.calm(); if (document.hidden) hushAudio(); else if (G && !G.over) { awake(true); if (ac) wakeAudio(); } });
 
-function begin(seats, o) { G?.end(); R.clear(); pad.aim = pad.hold = null; pad.tap = 0; $('banner').classList.remove('on'); $('shop').hidden = $('info').hidden = true; G = new Game(seats, o); hud = {}; show('play'); if (ac) wakeAudio(); R.pace.renew(); R.resize(); }
+function begin(seats, o) { G?.end(); R.clear(); pad.aim = pad.hold = null; pad.tap = 0; $('banner').classList.remove('on'); $('shop').hidden = $('info').hidden = true; G = new Game(seats, o); hud = {}; $('roomCode').textContent = o.solo ? '' : 'Code ' + code; show('play'); if (ac) wakeAudio(); R.pace.renew(); R.resize(); }
 const TXT = {
   farm: s => { banner(stageOf(s).farm, `Manche ${s + 1} : chasse, puis achète une classe au château`, 4); if (!s && !store.get('rddVise')) { store.set('rddVise', '1'); setTimeout(() => G && toast('Attaque : maintiens pour viser, relâche pour tirer'), 4200); } }, prep: () => { banner('Préparation', 'Dépense ton or au château', 1.5); const h = G.view.heroes[G.me]; if (h?.purse >= 500 && $('info').hidden) { $('shop').hidden = false; hud.shop = null; } }, battle: s => { $('info').hidden = $('shop').hidden = true; banner(stageOf(s).battle, 'Combat 2 contre 2, sans retour en jeu', 3.2); }, fight: () => banner('Combattez !', '', 1.2),
   won: w => { const m = G.seats[G.me].team; banner(w < 0 ? 'Égalité' : w === m ? 'Bataille gagnée !' : 'Bataille perdue', w < 0 ? '' : w === m ? 'Votre cheval de bois part à l\'attaque' : 'Un cheval de bois arrive : défendez votre Cœur', 3.6); tune(w === m ? [523, 659, 784, 1046] : [392, 330, 262]); },
@@ -195,7 +198,7 @@ let netT = '', mapBg; function minimap() {
   for (const u of V.units.values()) { const k = K[u.key]; if (u.key === 'boss') dot(u, 7, '#ff2f3f', '#fff'); else if (u.team === 2) { if (k.rk && !k.extra) dot(u, 1.6 + k.rk, RANK_COL[k.rk]); } else if (u.key === 'coeur') dot(u, 6, TEAM[u.team]); else if (u.key === 'double') { if (u.team !== G.seats[G.me].team) dot(u, 4.5, TEAM[u.team]); } else if (k.army) dot(u, u.key === 'cheval' ? 6 : 2, TEAM[u.team]); } V.heroes.forEach((h, i) => { const mine = G.seats[i].team === G.seats[G.me].team; if (!h.dead && (mine || h.vis)) dot(h, 4.5, TEAM[G.seats[i].team], i === G.me ? '#fff' : undefined); });
 }
 function finish() {
-  G.over = true; G.overT = now(); pad.fire = false; pad.hold = null; pad.tap = 0; $('info').hidden = $('shop').hidden = true; const V = G.view, w = V.p[3], m = G.seats[G.me].team; tune(w === m ? [523, 659, 784, 1046, 1318] : [440, 392, 330, 262]);
+  if (!G.solo) mem.drop(); G.over = true; G.overT = now(); pad.fire = false; pad.hold = null; pad.tap = 0; $('info').hidden = $('shop').hidden = true; const V = G.view, w = V.p[3], m = G.seats[G.me].team; tune(w === m ? [523, 659, 784, 1046, 1318] : [440, 392, 330, 262]);
   $('endTitle').textContent = w < 0 ? 'Égalité' : w === m ? 'Victoire !' : 'Défaite'; const f = [0, 1].map(t => { const H = V.units.get(4 + t); return H ? Math.ceil(H.hp / H.mhp * 100) : 0; }); $('endWhy').textContent = `Cœur des Bleus : ${f[0]} %. Cœur des Rouges : ${f[1]} %.`;
   const best = (k, min = 1) => { let b = -1, v = min - 1; V.heroes.forEach((h, i) => { if (h[k] > v) { v = h[k]; b = i; } }); return b; }, ti = ['', '', '', '']; [[best('gold'), 'Roi du Butin'], [best('dmgOut'), 'Démolisseur'], [best('k'), 'Terreur de l\'arène']].forEach(([i, t]) => { if (i >= 0) ti[i] ||= t; });
   const T = $('endTable'); T.innerHTML = '<div class="hd"><span></span><span>Joueur</span><span>Niveau</span><span>K.-O.</span><span>Dégâts</span><span>Or</span></div>'; [...V.heroes].sort((a, b) => G.seats[a.id].team - G.seats[b.id].team || b.dmgOut - a.dmgOut).forEach(h => { const d = document.createElement('div'); if (G.seats[h.id].team) d.className = 'r'; d.innerHTML = `<img src="${pics[G.seats[h.id].team][h.cls]}" alt=""><span></span><span>${h.lvl}</span><span>${h.k}/${h.d}</span><span>${Math.round(h.dmgOut / 1000)}k</span><span>${h.gold}</span>`; const n = d.children[1]; n.textContent = G.seats[h.id].name; if (ti[h.id]) { const s = document.createElement('small'); s.textContent = ti[h.id]; n.append(s); } T.append(d); });
@@ -209,16 +212,24 @@ function seating() { // Même calcul sur chaque téléphone : chacun va dans l'�
   const t = [[], []]; everyone().slice(0, 4).forEach((p, i) => { let k = p.want === 0 || p.want === 1 ? p.want : t[0].length <= t[1].length ? 0 : 1; if (t[k].length > 1) k = 1 - k; t[k].push(p); }); return t;
 }
 function seatsNow() { const t = seating(), b = BOTS.slice().sort(() => Math.random() - .5), out = []; for (const k of [0, 1]) for (let i = 0; i < 2; i++) { const p = t[k][i]; out.push(p ? { pid: p.id, name: p.name, team: k, human: 1 } : { pid: 'bot' + out.length, name: b.pop(), team: k, human: 0 }); } return out; }
+// Dernière partie gardée dans le téléphone : { c: code, id: mon numéro, t: dernier signe de vie, live: page encore ouverte }. Le même numéro rend la même place et le même personnage.
+const mem = { get() { try { const l = JSON.parse(store.get('rddLast')); return l && /^[A-Z]{4}$/.test(l.c) && typeof l.id === 'string' && Date.now() - l.t < 36e5 ? l : null; } catch { return null; } }, keep(live = 1) { if (room && me.j !== null && !G?.over) store.set('rddLast', JSON.stringify({ c: code, id: me.id, t: Date.now(), live })); }, drop() { store.set('rddLast', ''); } };
+async function rejoin(c) {
+  const l = mem.get(); if (l && l.c === c && l.id !== me.id) { let free = !l.live; const w = 4500 - (Date.now() - l.t); if (!free) { if (w > 0) { $('homeMsg').textContent = 'Retour dans la partie…'; await new Promise(r => setTimeout(r, w)); } free = mem.get()?.t === l.t; } // un autre onglet y joue encore : je suis un nouveau joueur
+    if (screenNow !== 'home' || room) return; if (free) { me.id = l.id.slice(0, 20); sess.set('rddId', me.id); } }
+  $('homeMsg').textContent = ''; enter(c, false);
+}
+function home() { const l = window.RDD_SOLO ? null : mem.get(), b = $('resume'); b.hidden = !l; if (l) { b.textContent = 'Revenir dans la partie ' + l.c; b.onclick = () => { saveName(); rejoin(l.c); }; if (!$('code').value) $('code').value = l.c; } show('home'); }
 let joinT, beatT = 0, seatLook = '';
 function enter(c, host) {
   leave(); code = c; peers = new Map(); me.want = null; me.j = host ? 0 : null; sess.set('rddRoom', c); const arrive = now();
-  room = new Room(c, me.id, receive, ok => { if (ok) { room.send({ t: 'q' }); if (me.j !== null) say(); else if (!joinT) joinT = setTimeout(settle, 1500); } paintLobby(); });
+  room = new Room(c, me.id, receive, ok => { if (ok && room) { room.send({ t: 'q' }); if (me.j !== null) say(); else if (!joinT) joinT = setTimeout(settle, 1500); } paintLobby(); });
   const settle = () => { joinT = null; if (!room || me.j !== null) return; if (!room.connected) return void (joinT = setTimeout(settle, 800)); if (!peers.size && now() - arrive < 6) { room.send({ t: 'q' }); return void (joinT = setTimeout(settle, 1000)); } me.j = Math.max(-1, ...[...peers.values()].map(p => p.j)) + 1; say(); paintLobby(); };
   try { history.replaceState(null, '', '#' + c); } catch {} $('codeBig').textContent = c; const q = qrcode(0, 'M'); q.addData(link()); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); show('lobby'); paintLobby();
 }
 const link = () => location.href.split('#')[0].split('?')[0] + '#' + code;
-function leave() { clearTimeout(joinT); joinT = null; if (room) { room.send({ t: 'bye' }); const r = room; setTimeout(() => r.close(), 200); room = null; } G?.end(); G = null; awake(false); peers = new Map(); me.j = null; }
-function say() { if (!room || me.j === null) return; beatT = now(); const m = { t: 'p', n: me.name, j: me.j, w: me.want }; if (G && G.host && !G.over) m.go = { g: G.id, ep: G.ep, s: G.seats }; room.send(m); }
+function leave() { mem.keep(0); clearTimeout(joinT); joinT = null; if (room) { room.send({ t: 'bye' }); const r = room; setTimeout(() => r.close(), 200); room = null; } G?.end(); G = null; awake(false); peers = new Map(); me.j = null; }
+function say() { if (!room || me.j === null) return; beatT = now(); mem.keep(); const m = { t: 'p', n: me.name, j: me.j, w: me.want }; if (G && G.host && !G.over) m.go = { g: G.id, ep: G.ep, s: G.seats }; room.send(m); }
 const okSeats = s => Array.isArray(s) && s.length === 4 && s.every(q => q && typeof q.pid === 'string' && (q.team === 0 || q.team === 1)) ? s.map(q => ({ pid: q.pid.slice(0, 20), name: clean(q.name), team: q.team, human: q.human ? 1 : 0 })) : null;
 function receive(m) {
   const id = m.f; if (m.t === 'q') return say(); if (m.t === 'bye' || m.t === 'away') { if (m.t === 'bye') peers.delete(id); else if (peers.has(id)) peers.get(id).seen = now() - 4; if (G?.host) { const h = G.sim.heroes[G.seats.findIndex(s => s.pid === id)]; if (h) h.seen = -9; } // un bot prend le relais tout de suite
@@ -246,9 +257,9 @@ function paintLobby() {
   if (look !== seatLook || !$('t0').firstChild) for (const k of [0, 1]) $('t' + k).replaceChildren(...[0, 1].map(i => { const p = t[k][i], li = document.createElement('li'), im = document.createElement('img'), s = document.createElement('span'), q = document.createElement('small'); im.alt = ''; if (p) { im.src = pics[k][0]; s.textContent = p.name; q.textContent = p === me ? 'Toi' : TEAM_NAME[k]; s.append(q); li.append(im, s); } else { li.className = 'free'; s.textContent = 'Bot'; q.textContent = 'Place libre'; if (mine === 1 - k) { li.className = 'free go'; li.setAttribute('role', 'button'); li.tabIndex = 0; s.textContent = 'Place libre'; q.textContent = 'Touche pour venir ici'; li.onclick = () => goTeam(k); li.onkeydown = e => { if (e.key === 'Enter') goTeam(k); }; } s.append(q); li.append(s); } return li; }));
   seatLook = look; $('start').hidden = !host || full || !room?.connected; $('swap').hidden = mine < 0 || t[1 - mine].length > 1; $('status').textContent = !room?.connected ? 'Connexion en cours…' : me.j === null ? 'Recherche de la partie…' : full ? 'La partie est complète.' : host ? (all.length < 2 ? (me.j ? 'Personne ici : vérifie le code ou attends.' : 'Invite tes amis avec le code ou le QR code.') : all.length + ' joueurs. Lance quand vous êtes prêts.') : all[0].name + ' lance la partie.';
 }
-addEventListener('pagehide', () => room?.send({ t: 'bye' }));
+addEventListener('pagehide', () => { mem.keep(0); room?.send({ t: 'bye' }); });
 // Appel, notification, autre appli : l'hôte passe la main tout de suite au lieu de figer la partie des autres.
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pad.fire = false; pad.aim = pad.hold = null; pad.tap = pad.mx = pad.my = 0; if (G && !G.solo && !G.over) room?.send({ t: 'away' }); } else { room?.send({ t: 'q' }); fresh(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { dropAll(); pad.fire = false; pad.aim = pad.hold = null; pad.tap = pad.mx = pad.my = 0; if (G && !G.solo && !G.over) room?.send({ t: 'away' }); } else { room?.send({ t: 'q' }); fresh(); } });
 // Une nouvelle version est en ligne : l'accueil se recharge tout seul, pour que tout le monde ait la même.
 async function fresh() {
   if (window.RDD_SOLO || screenNow !== 'home' || room || document.activeElement?.tagName === 'INPUT') return; const V = /game\.js\?v=(\w+)/, cur = document.querySelector('script[src*="game.js"]')?.src.match(V)?.[1];
@@ -258,10 +269,10 @@ async function fresh() {
 $('upright').onclick = () => document.body.classList.add('up');
 const saveName = () => { me.name = clean($('name').value); store.set('rddName', me.name); };
 $('create').onclick = () => { saveName(); enter(Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.random() * 23 | 0]).join(''), true); };
-$('join').onclick = () => { saveName(); const c = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return void ($('homeMsg').textContent = 'Le code a 4 lettres.'); $('homeMsg').textContent = ''; enter(c, false); };
-$('solo').onclick = () => { saveName(); soloPlay(); }; $('back').onclick = () => { leave(); clearHash(); show('home'); }; $('swap').onclick = () => goTeam(seating()[0].includes(me) ? 1 : 0); $('start').onclick = launch;
+$('join').onclick = () => { saveName(); const c = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return void ($('homeMsg').textContent = 'Le code a 4 lettres.'); $('homeMsg').textContent = ''; rejoin(c); };
+$('solo').onclick = () => { saveName(); soloPlay(); }; $('back').onclick = () => { leave(); clearHash(); home(); }; $('swap').onclick = () => goTeam(seating()[0].includes(me) ? 1 : 0); $('start').onclick = launch;
 $('share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Royaumes des Dômes Mini', url: link() }); else { await navigator.clipboard.writeText(link()); $('share').textContent = 'Lien copié'; } } catch {} };
-$('again').onclick = () => { if (G?.solo) soloPlay(); else launch(); }; $('endHome').onclick = () => { leave(); clearHash(); show('home'); }; let q0 = 0; $('quit').onclick = () => { if (now() - q0 < 3) { leave(); clearHash(); show('home'); } else { q0 = now(); toast('Touche encore ✕ pour quitter la partie'); } };
+$('again').onclick = () => { if (G?.solo) soloPlay(); else launch(); }; $('endHome').onclick = () => { leave(); clearHash(); home(); }; let q0 = 0; $('quit').onclick = () => { if (now() - q0 < 3) { leave(); clearHash(); home(); } else { q0 = now(); toast('Touche encore ✕ pour quitter la partie'); } };
 const clearHash = () => { sess.set('rddRoom', ''); try { history.replaceState(null, '', location.pathname + location.search); } catch {} };
 // Fiche des classes : ce que fait chaque attaque, avec les chiffres du moment pour ma classe.
 const secs = v => String(v).replace('.', ',') + ' s';
@@ -301,6 +312,6 @@ function loop(ts = performance.now()) {
   try { await document.fonts?.load('20px Lilita'); } catch {}
   try { R = new Render($('c'), $('labels')); pics = [0, 1].map(t => R.portraits(CLS.length, t)); } catch (e) { $('load').textContent = 'Ton navigateur ne peut pas afficher la 3D. Essaie avec Chrome ou Safari à jour.'; console.error(e); return; }
   $('name').value = me.name; picker(); const c = location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, ''); if (c.length === 4) { $('code').value = c; $('join').classList.add('big'); $('homeMsg').textContent = 'Écris ton pseudo, puis « Rejoindre ».'; } if (window.RDD_SOLO) { $('create').hidden = $('joinRow').hidden = true; $('solo').className = 'big'; }
-  $('load').remove(); show('home'); loop(); if (c.length === 4 && sess.get('rddRoom') === c) enter(c, false); else fresh(); // page rechargée en pleine partie : on y revient seul
+  $('load').remove(); home(); loop(); if (c.length === 4 && sess.get('rddRoom') === c) enter(c, false); else fresh(); // page rechargée en pleine partie : on y revient seul
   if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__g = { get G() { return G; }, R, me, pad, get peers() { return peers; } };
 })();

@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Royaumes"><meta name="application-name" content="Royaumes"><link rel="manifest" href="manifest.webmanifest?v=2"><link rel="icon" type="image/png" sizes="48x48" href="icones/onglet-48.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="icones/icone-iphone-180.png?v=2"><meta name="theme-color" content="#2a1f45">
 <meta name="description" content="Jeu mobile en 2 contre 2 : chasse les monstres, achète des classes, détruis le Cœur ennemi.">
-<link rel="stylesheet" href="style.css?v=25a5e9fc"></head><body>
+<link rel="stylesheet" href="style.css?v=601d335b"></head><body>
 <canvas id="c"></canvas><div id="labels"></div>
 <div id="hud" hidden>
   <div id="stickZone"></div><div id="stick"><i></i></div>
@@ -11,7 +11,7 @@
   <div id="top"><div class="heart h0"><i></i><span></span></div><div id="clock"><b></b><small></small></div><div class="heart h1"><i></i><span></span></div></div>
   <div id="purse"><i class="coin"></i><b>0</b><em id="buff" hidden>+25 % dégâts</em></div>
   <canvas id="map" width="400" height="272"></canvas><button id="quit" aria-label="Quitter">✕</button>
-  <div id="net"></div><div id="banner"><b></b><small></small></div><div id="deadMsg"></div>
+  <b id="roomCode"></b><div id="net"></div><div id="banner"><b></b><small></small></div><div id="deadMsg"></div>
   <button id="act" hidden></button>
   <div id="bS" class="btn"><i class="ring"></i><svg viewBox="0 0 24 24"></svg><span></span></div><div id="bU" class="btn"><i class="ring"></i><svg viewBox="0 0 24 24"></svg></div><div id="bR" class="btn"><i class="ring"></i><svg viewBox="0 0 24 24"></svg><span></span></div><div id="bA" class="btn"><svg viewBox="0 0 24 24"></svg><i class="knob"></i></div>
   <div id="shop" hidden></div>
@@ -19,7 +19,7 @@
 <section id="home" class="screen">
   <h1>Royaumes <br>des Dômes <em>Mini</em></h1>
   <div class="cols"><div class="card"><h2>Tout le monde commence Chevalier</h2><div id="pick"></div><p>Gagne de l'or, puis achète une autre classe au château.</p><button id="infoBtn" class="link">Voir les attaques des 21 classes</button></div>
-  <div class="card"><label for="name">Ton pseudo</label><input id="name" maxlength="12" autocomplete="off" spellcheck="false"><button id="create" class="big">Créer une partie</button>
+  <div class="card"><label for="name">Ton pseudo</label><input id="name" maxlength="12" autocomplete="off" spellcheck="false"><button id="resume" hidden></button><button id="create" class="big">Créer une partie</button>
   <div class="row" id="joinRow"><input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Code de la partie"><button id="join">Rejoindre</button></div><button id="solo" class="alt">Jouer avec des bots</button><p id="homeMsg"></p></div></div>
 </section>
 <section id="lobby" class="screen" hidden>
@@ -28,4 +28,4 @@
 </section>
 <section id="end" class="screen" hidden><h1 id="endTitle"></h1><p id="endWhy"></p><div id="endTable"></div><div class="row"><button id="again" class="big">Revanche</button><button id="endHome" class="alt">Accueil</button></div></section>
 <div id="info" hidden></div><div id="turn"><div>↻</div><p>Tourne ton téléphone à l'horizontale</p><button id="upright" class="alt">Jouer à la verticale</button></div><div id="load">Chargement…</div>
-<script src="game.js?v=25a5e9fc"></script></body></html>
+<script src="game.js?v=601d335b"></script></body></html>
