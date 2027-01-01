@@ -207,7 +207,7 @@ function seating() { // Même calcul sur chaque téléphone : chacun va dans l'�
   const t = [[], []]; everyone().slice(0, 4).forEach((p, i) => { let k = p.want === 0 || p.want === 1 ? p.want : t[0].length <= t[1].length ? 0 : 1; if (t[k].length > 1) k = 1 - k; t[k].push(p); }); return t;
 }
 function seatsNow() { const t = seating(), b = BOTS.slice().sort(() => Math.random() - .5), out = []; for (const k of [0, 1]) for (let i = 0; i < 2; i++) { const p = t[k][i]; out.push(p ? { pid: p.id, name: p.name, team: k, human: 1 } : { pid: 'bot' + out.length, name: b.pop(), team: k, human: 0 }); } return out; }
-let joinT, beatT = 0;
+let joinT, beatT = 0, seatLook = '';
 function enter(c, host) {
   leave(); code = c; peers = new Map(); me.want = null; me.j = host ? 0 : null; sess.set('rddRoom', c); const arrive = now();
   room = new Room(c, me.id, receive, ok => { if (ok) { room.send({ t: 'q' }); if (me.j !== null) say(); else if (!joinT) joinT = setTimeout(settle, 1500); } paintLobby(); });
@@ -236,10 +236,13 @@ function newcomer(id) { // Quelqu'un arrive ou revient pendant la partie : il re
 }
 function launch() { const s = seatsNow(), id = rid(6), o = { id, ep: 1, host: true, hostId: me.id }; room.send({ t: 'go', g: id, ep: 1, s }); setTimeout(() => room?.send({ t: 'go', g: id, ep: 1, s }), 350); begin(s, o); say(); wide(); }
 function soloPlay() { leave(); const b = BOTS.slice().sort(() => Math.random() - .5); begin([{ pid: me.id, name: me.name, team: 0, human: 1 }, ...[0, 1, 1].map((team, i) => ({ pid: 'b' + i, name: b[i], team }))], { id: rid(6), host: true, hostId: me.id, solo: true }); wide(); }
+function goTeam(k) { if (me.j === null || seating()[k].length > 1) return; me.want = k; say(); snd(520, .1, 'triangle', .08, 780); paintLobby(); }
 function paintLobby() {
-  if (screenNow === 'end') endButtons(); if (screenNow !== 'lobby') return; const t = seating(), all = everyone(), full = me.j !== null && all.indexOf(me) > 3, host = isHost();
-  for (const k of [0, 1]) $('t' + k).replaceChildren(...[0, 1].map(i => { const p = t[k][i], li = document.createElement('li'), im = document.createElement('img'), s = document.createElement('span'), q = document.createElement('small'); im.alt = ''; if (p) { im.src = pics[k][0]; s.textContent = p.name; q.textContent = p === me ? 'Toi' : TEAM_NAME[k]; s.append(q); li.append(im, s); } else { li.className = 'free'; s.textContent = 'Bot'; q.textContent = 'Place libre'; s.append(q); li.append(s); } return li; }));
-  $('start').hidden = !host || full || !room?.connected; $('swap').hidden = full; $('status').textContent = !room?.connected ? 'Connexion en cours…' : me.j === null ? 'Recherche de la partie…' : full ? 'La partie est complète.' : host ? (all.length < 2 ? (me.j ? 'Personne ici : vérifie le code ou attends.' : 'Invite tes amis avec le code ou le QR code.') : all.length + ' joueurs. Lance quand vous êtes prêts.') : all[0].name + ' lance la partie.';
+  if (screenNow === 'end') endButtons(); if (screenNow !== 'lobby') return; const t = seating(), all = everyone(), full = me.j !== null && all.indexOf(me) > 3, host = isHost(), mine = me.j === null || full ? -1 : t[0].includes(me) ? 0 : 1;
+  if (mine >= 0 && me.want !== mine) { me.want = mine; say(); } // ma place est retenue : elle ne bouge plus quand un autre change d'équipe
+  const look = JSON.stringify([mine, t.map(l => l.map(p => [p.id, p.name]))]); // ne redessine que si ça change, pour ne pas perdre un appui
+  if (look !== seatLook || !$('t0').firstChild) for (const k of [0, 1]) $('t' + k).replaceChildren(...[0, 1].map(i => { const p = t[k][i], li = document.createElement('li'), im = document.createElement('img'), s = document.createElement('span'), q = document.createElement('small'); im.alt = ''; if (p) { im.src = pics[k][0]; s.textContent = p.name; q.textContent = p === me ? 'Toi' : TEAM_NAME[k]; s.append(q); li.append(im, s); } else { li.className = 'free'; s.textContent = 'Bot'; q.textContent = 'Place libre'; if (mine === 1 - k) { li.className = 'free go'; li.setAttribute('role', 'button'); li.tabIndex = 0; s.textContent = 'Place libre'; q.textContent = 'Touche pour venir ici'; li.onclick = () => goTeam(k); li.onkeydown = e => { if (e.key === 'Enter') goTeam(k); }; } s.append(q); li.append(s); } return li; }));
+  seatLook = look; $('start').hidden = !host || full || !room?.connected; $('swap').hidden = mine < 0 || t[1 - mine].length > 1; $('status').textContent = !room?.connected ? 'Connexion en cours…' : me.j === null ? 'Recherche de la partie…' : full ? 'La partie est complète.' : host ? (all.length < 2 ? (me.j ? 'Personne ici : vérifie le code ou attends.' : 'Invite tes amis avec le code ou le QR code.') : all.length + ' joueurs. Lance quand vous êtes prêts.') : all[0].name + ' lance la partie.';
 }
 addEventListener('pagehide', () => room?.send({ t: 'bye' }));
 // Appel, notification, autre appli : l'hôte passe la main tout de suite au lieu de figer la partie des autres.
@@ -254,7 +257,7 @@ $('upright').onclick = () => document.body.classList.add('up');
 const saveName = () => { me.name = clean($('name').value); store.set('rddName', me.name); };
 $('create').onclick = () => { saveName(); enter(Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.random() * 23 | 0]).join(''), true); };
 $('join').onclick = () => { saveName(); const c = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return void ($('homeMsg').textContent = 'Le code a 4 lettres.'); $('homeMsg').textContent = ''; enter(c, false); };
-$('solo').onclick = () => { saveName(); soloPlay(); }; $('back').onclick = () => { leave(); clearHash(); show('home'); }; $('swap').onclick = () => { const t = seating(); me.want = t[0].includes(me) ? 1 : 0; say(); paintLobby(); }; $('start').onclick = launch;
+$('solo').onclick = () => { saveName(); soloPlay(); }; $('back').onclick = () => { leave(); clearHash(); show('home'); }; $('swap').onclick = () => goTeam(seating()[0].includes(me) ? 1 : 0); $('start').onclick = launch;
 $('share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Royaumes des Dômes Mini', url: link() }); else { await navigator.clipboard.writeText(link()); $('share').textContent = 'Lien copié'; } } catch {} };
 $('again').onclick = () => { if (G?.solo) soloPlay(); else launch(); }; $('endHome').onclick = () => { leave(); clearHash(); show('home'); }; let q0 = 0; $('quit').onclick = () => { if (now() - q0 < 3) { leave(); clearHash(); show('home'); } else { q0 = now(); toast('Touche encore ✕ pour quitter la partie'); } };
 const clearHash = () => { sess.set('rddRoom', ''); try { history.replaceState(null, '', location.pathname + location.search); } catch {} };

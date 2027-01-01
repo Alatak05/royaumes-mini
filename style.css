@@ -42,3 +42,4 @@ input{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius
 @media (max-height:340px){.card{padding:8px;gap:5px}button{padding-block:6px}#qr{width:88px;height:88px}}
 
 @media (max-height:370px){#info .all{grid-template-columns:auto repeat(5,32px);gap:3px}#info .all b{font-size:10px;line-height:11px}#info .box{padding:6px 12px}#info h2 small{font-size:11px}}
+.teams li.go{opacity:1;background:#0003!important;border:3px dashed var(--gold);cursor:pointer;touch-action:manipulation}.teams li.go:active{transform:scale(.96);background:#fff3!important}
