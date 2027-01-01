@@ -11,8 +11,8 @@ const me = { id: sess.get('rddId') || rid(8), name: clean(store.get('rddName') |
 let R, pics = [], room = null, code = '', peers = new Map(), G = null, epoch0 = 0, lastResults = null;
 
 // ---------- sons, faits à la volée ----------
-let ac; const wakeAudio = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch {} }; let lastS = {};
-function snd(f, t, type = 'square', v = .05, to = f, key = type + f) { if (!ac || ac.state !== 'running') return; const n = ac.currentTime; if (n - (lastS[key] || 0) < .06) return; lastS[key] = n; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), n + t); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + t); o.connect(g).connect(ac.destination); o.start(); o.stop(n + t); }
+let ac, sndT = 0; const wakeAudio = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); sndT = now(); } catch {} }, hushAudio = () => { if (ac?.state === 'running') ac.suspend().catch(() => {}); }; let lastS = {};
+function snd(f, t, type = 'square', v = .05, to = f, key = type + f) { if (!ac || ac.state !== 'running') return; const n = ac.currentTime; if (n - (lastS[key] || 0) < .06) return; lastS[key] = n; sndT = now(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), n + t); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + t); o.connect(g).connect(ac.destination); o.start(); o.stop(n + t); }
 const tune = (l, d = .11) => l.forEach((f, i) => setTimeout(() => snd(f, .22, 'triangle', .12, f, 't' + i), i * d * 1000));
 addEventListener('pointerdown', wakeAudio, true);
 
@@ -149,10 +149,12 @@ document.addEventListener('contextmenu', e => e.preventDefault()); document.addE
 const show = s => { $('info').hidden = true; for (const k of ['home', 'lobby', 'end']) $(k).hidden = k !== s; $('hud').hidden = s !== 'play'; $('labels').hidden = s !== 'play'; document.body.classList.toggle('play', s === 'play'); screenNow = s; }; let screenNow = 'home';
 let bt; const banner = (a, b = '', t = 3) => { const e = $('banner'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b; e.classList.add('on'); clearTimeout(bt); bt = setTimeout(() => e.classList.remove('on'), t * 1000); }, toast = a => banner('', a, 3);
 const mmss = t => { t = Math.max(0, Math.ceil(t)); return (t / 60 | 0) + ':' + String(t % 60).padStart(2, '0'); };
-async function wide() { try { if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {} try { wake = await navigator.wakeLock?.request('screen'); } catch {} } let wake;
-document.addEventListener('visibilitychange', async () => { R.pace.calm(); if (!document.hidden && G && !G.over) try { wake = await navigator.wakeLock?.request('screen'); } catch {} });
+async function wide() { try { if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {} awake(true); }
+// L'écran ne reste allumé que pendant une partie.
+let wake, waking = false; async function awake(on) { if (!on) { const w = wake; wake = null; try { await w?.release(); } catch {} return; } if (waking || (wake && !wake.released)) return; waking = true; try { wake = await navigator.wakeLock?.request('screen'); } catch {} waking = false; if (!G || G.over) awake(false); }
+document.addEventListener('visibilitychange', () => { R?.pace.calm(); if (document.hidden) hushAudio(); else if (G && !G.over) { awake(true); if (ac) wakeAudio(); } });
 
-function begin(seats, o) { G?.end(); R.clear(); pad.aim = null; pad.tap = 0; $('banner').classList.remove('on'); $('shop').hidden = $('info').hidden = true; G = new Game(seats, o); hud = {}; show('play'); R.pace.calm(4); R.resize(); }
+function begin(seats, o) { G?.end(); R.clear(); pad.aim = null; pad.tap = 0; $('banner').classList.remove('on'); $('shop').hidden = $('info').hidden = true; G = new Game(seats, o); hud = {}; show('play'); if (ac) wakeAudio(); R.pace.renew(); R.resize(); }
 const TXT = {
   farm: s => banner(stageOf(s).farm, `Manche ${s + 1} : chasse, puis achète une classe au château`, 4), prep: () => { banner('Préparation', 'Dépense ton or au château', 1.5); const h = G.view.heroes[G.me]; if (h?.purse >= 500 && $('info').hidden) { $('shop').hidden = false; hud.shop = null; } }, battle: s => { $('info').hidden = $('shop').hidden = true; banner(stageOf(s).battle, 'Combat 2 contre 2, sans retour en jeu', 3.2); }, fight: () => banner('Combattez !', '', 1.2),
   won: w => { const m = G.seats[G.me].team; banner(w < 0 ? 'Égalité' : w === m ? 'Bataille gagnée !' : 'Bataille perdue', w < 0 ? '' : w === m ? 'Votre cheval de bois part à l\'attaque' : 'Un cheval de bois arrive : défendez votre Cœur', 3.6); tune(w === m ? [523, 659, 784, 1046] : [392, 330, 262]); },
@@ -197,7 +199,7 @@ function finish() {
   $('endTitle').textContent = w < 0 ? 'Égalité' : w === m ? 'Victoire !' : 'Défaite'; const f = [0, 1].map(t => { const H = V.units.get(4 + t); return H ? Math.ceil(H.hp / H.mhp * 100) : 0; }); $('endWhy').textContent = `Cœur des Bleus : ${f[0]} %. Cœur des Rouges : ${f[1]} %.`;
   const best = (k, min = 1) => { let b = -1, v = min - 1; V.heroes.forEach((h, i) => { if (h[k] > v) { v = h[k]; b = i; } }); return b; }, ti = ['', '', '', '']; [[best('gold'), 'Roi du Butin'], [best('dmgOut'), 'Démolisseur'], [best('k'), 'Terreur de l\'arène']].forEach(([i, t]) => { if (i >= 0) ti[i] ||= t; });
   const T = $('endTable'); T.innerHTML = '<div class="hd"><span></span><span>Joueur</span><span>Niveau</span><span>K.-O.</span><span>Dégâts</span><span>Or</span></div>'; [...V.heroes].sort((a, b) => G.seats[a.id].team - G.seats[b.id].team || b.dmgOut - a.dmgOut).forEach(h => { const d = document.createElement('div'); if (G.seats[h.id].team) d.className = 'r'; d.innerHTML = `<img src="${pics[G.seats[h.id].team][h.cls]}" alt=""><span></span><span>${h.lvl}</span><span>${h.k}/${h.d}</span><span>${Math.round(h.dmgOut / 1000)}k</span><span>${h.gold}</span>`; const n = d.children[1]; n.textContent = G.seats[h.id].name; if (ti[h.id]) { const s = document.createElement('small'); s.textContent = ti[h.id]; n.append(s); } T.append(d); });
-  setTimeout(() => { if (G?.over) { show('end'); endButtons(); } }, 1800);
+  setTimeout(() => { if (G?.over) { awake(false); show('end'); endButtons(); } }, 1800);
 }
 const endButtons = () => { const ok = G?.solo || (room && isHost()); $('again').hidden = !ok; };
 
@@ -215,7 +217,7 @@ function enter(c, host) {
   try { history.replaceState(null, '', '#' + c); } catch {} $('codeBig').textContent = c; const q = qrcode(0, 'M'); q.addData(link()); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); show('lobby'); paintLobby();
 }
 const link = () => location.href.split('#')[0].split('?')[0] + '#' + code;
-function leave() { clearTimeout(joinT); joinT = null; if (room) { room.send({ t: 'bye' }); const r = room; setTimeout(() => r.close(), 200); room = null; } G?.end(); G = null; peers = new Map(); me.j = null; }
+function leave() { clearTimeout(joinT); joinT = null; if (room) { room.send({ t: 'bye' }); const r = room; setTimeout(() => r.close(), 200); room = null; } G?.end(); G = null; awake(false); peers = new Map(); me.j = null; }
 function say() { if (!room || me.j === null) return; beatT = now(); const m = { t: 'p', n: me.name, j: me.j, w: me.want }; if (G && G.host && !G.over) m.go = { g: G.id, ep: G.ep, s: G.seats }; room.send(m); }
 const okSeats = s => Array.isArray(s) && s.length === 4 && s.every(q => q && typeof q.pid === 'string' && (q.team === 0 || q.team === 1)) ? s.map(q => ({ pid: q.pid.slice(0, 20), name: clean(q.name), team: q.team, human: q.human ? 1 : 0 })) : null;
 function receive(m) {
@@ -281,14 +283,19 @@ $('info').onclick = e => { if (e.target === $('info')) $('info').hidden = true; 
 function picker() { $('pick').replaceChildren(...BY_RANK.flat().map(i => { const b = document.createElement('button'); b.innerHTML = `<img src="${pics[0][i]}" alt="${CLS[i].n}">`; b.onclick = () => sheet(i); return b; })); }
 
 // ---------- boucle ----------
-let last = now(), slowT = 0;
-function loop() {
-  requestAnimationFrame(loop); const t = now(), dt = Math.min(.1, t - last); last = t; slowT += dt; const tick = slowT > .1; if (tick) slowT = 0;
+// En partie, une image sur deux suffit sur un écran de 120 Hz : 60 par seconde, pour deux fois moins de batterie.
+// Dans les menus, rien ne bouge : 10 passages par seconde suffisent.
+let last = now(), slowT = 0, lastTs = -99, drawT = 0, mapTurn = false; const tall = matchMedia('(orientation:portrait)');
+const playing = () => G && !$('hud').hidden, next = () => playing() || document.hidden ? requestAnimationFrame(loop) : setTimeout(loop, 100);
+function loop(ts = performance.now()) {
+  next(); if (ts - lastTs < 10) return; lastTs = ts; const t = now(), dt = Math.min(.1, t - last); last = t; slowT += dt; const tick = slowT >= .1; if (tick) { slowT = 0; if (!playing()) { R.warm(); if (t - sndT > 10) hushAudio(); } else if (G.view.step === P.COUNT || G.view.step === P.INTRO) R.warm(); }
   if (room && tick) { if (t - beatT > 1) { say(); if (G?.host && !G.over && !G.solo) for (const p of everyone()) if (p !== me && !G.seats.some(q => q.pid === p.id)) newcomer(p.id); } for (const [id, p] of peers) if (t - p.seen > 8) { peers.delete(id); paintLobby(); } }
   if (G?.host && G.over && !G.solo && t - G.overT < 6) G.broadcast(t); // un invité en retard voit quand même la fin
   if (!G || $('hud').hidden) return; G.tick(dt); if (!G) return; const V = G.view, h = V.heroes[G.me]; if (!h) return; events(); let aim = null;
   if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'golem', 'guardfly', 'revive', 'decoy', 'mirage', 'giant', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind', 'parry', 'blink', 'reap'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage', 'portal', 'hole'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : s.k === 'hook' ? s.w : 1 }; } }
-  R.frame(V, G.me, G.seats, dt, aim); if (tick) { paint(); minimap(); } if (V.step === P.END && !G.over) { doneId = G.id; finish(); }
+  // Boutique ouverte ou retour au château attendu : 30 images par seconde suffisent. Derrière « Tourne ton téléphone », aucune.
+  drawT += dt; const quiet = !$('shop').hidden || !$('info').hidden || (h.dead > 0 && V.step === P.FARM), veiled = tall.matches && !document.body.classList.contains('up');
+  if (veiled) drawT = 0; else if (!quiet || drawT > .03) { if (quiet) R.pace.calm(.5); R.frame(V, G.me, G.seats, Math.min(.1, drawT), aim); drawT = 0; } if (tick) { paint(); if (mapTurn = !mapTurn) minimap(); } if (V.step === P.END && !G.over) { doneId = G.id; finish(); }
 }
 (async () => {
   try { await document.fonts?.load('20px Lilita'); } catch {}

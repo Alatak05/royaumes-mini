@@ -108,7 +108,7 @@ export class Direct {
   // Un lien peut rester « ouvert » alors que plus rien ne passe (changement de Wi-Fi, 4G faible) : seul un lien qui reçoit compte.
   get open() { return this.dc?.readyState === 'open' && performance.now() - this.last < 1200; }
   // Appelé régulièrement chez l'hôte : rouvre un lien perdu, de moins en moins souvent.
-  check() { if (this.host && !this.ended && !this.open && performance.now() - this.asked > (this.tries < 4 ? 7000 : 20000)) this.offer(); }
+  check() { if (this.host && !this.ended && !this.open && performance.now() - this.asked > (this.tries < 4 ? 7000 : this.tries < 8 ? 20000 : 60000)) this.offer(); }
   fresh() { this.close(); const pc = this.pc = new RTCPeerConnection(ICE); pc.ondatachannel = e => this.use(e.channel); return pc; }
   use(dc) { this.dc = dc; dc.onopen = () => { this.last = performance.now(); this.tries = 0; }; if (dc.readyState === 'open') dc.onopen(); dc.onmessage = e => { this.last = performance.now(); try { this.onMessage(JSON.parse(e.data)); } catch {} }; }
   async full(pc) { if (pc.iceGatheringState !== 'complete') await new Promise(r => { const t = setTimeout(r, 1500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; }); return pc.localDescription.sdp; }

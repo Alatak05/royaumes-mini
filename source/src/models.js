@@ -105,8 +105,10 @@ const MON = {
   frog: () => ({ hop: 1, body: { p: [0, 0, 0], g: [['s', '#58d66d', 0, .42, 0, .9, .7, .85], ['s', '#58d66d', -.24, .84, .2, .34], ['s', '#58d66d', .24, .84, .2, .34], ...eyes(.88, .32, .24, .12), ['b', '#1f7a33', 0, .42, .42, .5, .05, .06, 0, 0, 0, 1], ['s', '#46b85a', -.44, .2, .1, .3, .3, .5], ['s', '#46b85a', .44, .2, .1, .3, .3, .5]] } }),
 };
 const cache = new Map();
+// Tout ce qui peut apparaître en cours de partie ; les héros, eux, sont prêts grâce aux portraits.
+export const MONSTERS = Object.keys(MON).flatMap(k => MON[k].length ? [[k, 0], [k, 1]] : [[k, 2]]);
 export function model(key, team) {
-  const id = key + '|' + team; let m = cache.get(id); if (m) return m;
+  const id = typeof key === 'string' && !MON[key].length ? key : key + '|' + team; let m = cache.get(id); if (m) return m;
   const t = team < 2 ? TEAM[team] : '#c04bff', def = typeof key === 'number' ? HEROES[key](t) : MON[key](t); m = { parts: {}, hop: def.hop, float: def.float };
   for (const k of ['body', 'armL', 'armR', 'legL', 'legR']) if (def[k]) m.parts[k] = { geo: build(def[k].g, key === 'golem' || key === 'boss' || key === 'cheval' || key === 'arbre' ? .06 : .042), p: def[k].p, wing: def[k].wing, wheel: def[k].wheel, gem: def[k].gem };
   cache.set(id, m); return m;
