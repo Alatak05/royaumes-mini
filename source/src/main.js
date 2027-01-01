@@ -95,8 +95,12 @@ class Game {
     if (m.lock?.[1] > now()) h.cdS = Math.max(h.cdS, c.s.cd - .8); if (m.lock?.[2] > now()) h.sup = Math.min(h.sup, 20);
     const w = m.want; if (w) { m.want = null; if (now() < w.t) w.f(w.t); }
   }
+  // Mon squelette géant, s'il est en vie (Nécromancien).
+  giant() { for (const u of this.view.units.values()) if (u.own === this.me && u.hp > 0 && K[u.key].keep) return u; }
   cast(slot, ax, ay, until = now() + .3) {
-    const h = this.view.heroes[this.me]; if (!h) return; const s = slot === 1 ? CLS[h.cls].s : CLS[h.cls].u, lk = this.my.lock ||= {};
+    const h = this.view.heroes[this.me]; if (!h) return;
+    if (slot === 2 && CLS[h.cls].u.k === 'giant' && this.giant()) { const lk = this.my.lock ||= {}; if (this.my.stop || this.my.dash || lk[2] > now() || !(this.view.step === P.FARM || this.view.step === P.FIGHT)) return; lk[2] = now() + .8; this.order(2, 0, 0); return snd(180, .4, 'sawtooth', .07, 60); }
+    const s = slot === 1 ? CLS[h.cls].s : CLS[h.cls].u, lk = this.my.lock ||= {};
     if (now() < until && !this.my.stop && !(lk[slot] > now()) && (slot === 1 ? h.cdS < .3 : h.sup >= 100) && (this.my.dash || (slot === 1 && h.cdS > 0))) return void (this.my.want = { t: until, f: t => this.cast(slot, ax, ay, t) }); // appui un peu en avance : gardé
     if (this.my.stop || lk[slot] > now() || this.my.dash || (slot === 1 ? h.cdS > 0 : h.sup < 100) || !(this.view.step === P.FARM || this.view.step === P.FIGHT)) return snd(140, .1, 'sine', .06);
     if (!ax && !ay) { const r = (s.range || s.dist || 8), a = this.auto(r); ax = Math.cos(a.a) * a.d / r; ay = Math.sin(a.a) * a.d / r; }
@@ -167,7 +171,7 @@ function paint() {
   set('xp', h.lvl + '|' + h.xp, () => { $('xp').firstElementChild.style.width = h.xp + '%'; $('xp').lastElementChild.textContent = h.lvl >= LV_MAX ? 'Niveau max' : 'Niveau ' + h.lvl; }); set('gold', h.purse, v => $('purse').querySelector('b').textContent = v);
   for (const t of [0, 1]) { const H = V.units.get(4 + t), f = H ? Math.ceil(H.hp / H.mhp * 100) : 0; set('h' + t, f + '|' + V.g[t][0], () => { const e = document.querySelector('.h' + t); e.firstElementChild.style.width = f + '%'; e.lastElementChild.textContent = f + ' %' + (V.g[t][0] ? ' · ' + '★'.repeat(V.g[t][0]) : ''); }); }
   set('clk', mmss(V.left), v => { $('clock').firstElementChild.textContent = v; $('clock').classList.toggle('hurry', V.left < 10); }); set('stg', V.stage + '|' + st, () => $('clock').lastElementChild.textContent = ['Prêts ?', `Farm · manche ${V.stage + 1}`, 'Préparation', 'Combat 2v2', 'Combat 2v2', 'Combat 2v2', '', 'Fin'][st]);
-  h.cdS = Math.max(0, h.cdS); set('cd', Math.ceil(h.cdS), v => { $('bS').lastElementChild.textContent = v || ''; $('bS').classList.toggle('wait', v > 0); }); set('cdf', Math.round((1 - h.cdS / c.s.cd) * 25) * 4, v => $('bS').firstElementChild.style.setProperty('--f', v >= 100 ? 0 : v)); set('sup', h.sup, v => { $('bU').firstElementChild.style.setProperty('--f', v); $('bU').classList.toggle('on', v >= 100); });
+  h.cdS = Math.max(0, h.cdS); set('cd', Math.ceil(h.cdS), v => { $('bS').lastElementChild.textContent = v || ''; $('bS').classList.toggle('wait', v > 0); }); set('cdf', Math.round((1 - h.cdS / c.s.cd) * 25) * 4, v => $('bS').firstElementChild.style.setProperty('--f', v >= 100 ? 0 : v)); const pet = c.u.k === 'giant' && G.giant(); set('sup', (pet ? 'g' : '') + (pet ? Math.ceil(pet.hp / pet.mhp * 100) : h.sup), v => { $('bU').firstElementChild.style.setProperty('--f', pet ? v.slice(1) : v); $('bU').classList.toggle('give', !!pet); $('bU').classList.toggle('on', !pet && v >= 100); }); // squelette géant en vie : le bouton montre sa vie
   const cr = G.my.cdR || 0; set('cr', Math.ceil(cr), v => { $('bR').lastElementChild.textContent = v || ''; $('bR').classList.toggle('wait', v > 0); }); set('crf', Math.round((1 - cr / ROLL.cd) * 25) * 4, v => $('bR').firstElementChild.style.setProperty('--f', v >= 100 ? 0 : v));
   set('buff', T[5], v => { $('buff').hidden = !v; $('buff').textContent = '+25 % dégâts ' + mmss(v); });
   set('dead', h.dead > 0 ? 'Retour dans ' + Math.ceil(h.dead) : h.fl & 128 && st === P.FIGHT ? 'Éliminé : ton équipe continue' : '', v => $('deadMsg').textContent = v);
@@ -255,6 +259,7 @@ const clearHash = () => { sess.set('rddRoom', ''); try { history.replaceState(nu
 const secs = v => String(v).replace('.', ',') + ' s';
 function facts(s, mul, slot) {
   const o = []; if (s.dmg) o.push(Math.round(s.dmg * mul) + ' dégâts' + (s.count ? ' par ' + (s.unit || 'flèche') : s.bombs ? ' par bombe' : '')); if (s.back) o.push('renaît avec ' + Math.round(s.back * 100) + ' % de la vie'); if (s.dps) o.push(Math.round(s.dps * mul) + ' dégâts par seconde pendant ' + secs(s.t));
+  if (s.k === 'giant') o.push(Math.round(K[s.pet].hp * mul) + ' de vie, ' + Math.round(K[s.pet].dmg * mul) + ' dégâts par coup');
   if (s.combo) o.push('lame de vent : ' + Math.round(s.combo.dmg * mul)); if (s.hits) o.push(s.hits + ' coups');
   if (s.heal) o.push('soin de ' + Math.round(s.heal * 100) + ' % de la vie' + (s.k === 'drain' ? ' par ennemi touché' : '')); if (s.steal) o.push('rend ' + Math.round(s.steal * 100) + ' % des dégâts en vie'); if (s.stun) o.push('étourdit ' + secs(s.stun)); o.push(slot === 0 ? 'toutes les ' + secs(s.cd) : slot === 1 ? 'recharge : ' + secs(s.cd) : 'se charge en touchant les ennemis'); const t = o.join(' · '); return t[0].toUpperCase() + t.slice(1);
 }
@@ -275,7 +280,7 @@ function loop() {
   if (room && tick) { if (t - beatT > 1) { say(); if (G?.host && !G.over && !G.solo) for (const p of everyone()) if (p !== me && !G.seats.some(q => q.pid === p.id)) newcomer(p.id); } for (const [id, p] of peers) if (t - p.seen > 8) { peers.delete(id); paintLobby(); } }
   if (G?.host && G.over && !G.solo && t - G.overT < 6) G.broadcast(t); // un invité en retard voit quand même la fin
   if (!G || $('hud').hidden) return; G.tick(dt); if (!G) return; const V = G.view, h = V.heroes[G.me]; if (!h) return; events(); let aim = null;
-  if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind', 'parry', 'blink', 'reap'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage', 'portal', 'hole'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : s.k === 'hook' ? s.w : 1 }; } }
+  if (pad.aim || (pad.fire && (pad.ax || pad.ay))) { const c = CLS[h.cls], s = pad.aim ? (pad.aim.slot === 1 ? c.s : c.u) : c.atk, r = s.range || s.dist || s.r || 2; let x = pad.aim ? pad.aim.x : pad.ax, y = pad.aim ? pad.aim.y : pad.ay; const self = ['guard', 'titan', 'giant', 'stealth', 'nova', 'taunt', 'wall', 'sum', 'rage', 'whirl', 'drain', 'dome', 'judge', 'rebirth', 'rewind', 'parry', 'blink', 'reap'].includes(s.k); if (self) aim = { x: h.x, y: h.y, r: s.r || 1.6 }; else { if (!x && !y) { const a = G.auto(r); x = Math.cos(a.a) * a.d / r; y = Math.sin(a.a) * a.d / r; } const a = Math.atan2(y, x), d = Math.min(1, Math.hypot(x, y)) * r; aim = ['zone', 'jump', 'meteor', 'barrage', 'portal', 'hole'].includes(s.k) ? { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: s.r, a, len: d, w: .25 } : { a, len: r, w: s.k === 'melee' ? 1.6 : (s.count || 1) > 1 ? 2.2 : s.k === 'hook' ? s.w : 1 }; } }
   R.frame(V, G.me, G.seats, dt, aim); if (tick) { paint(); minimap(); } if (V.step === P.END && !G.over) { doneId = G.id; finish(); }
 }
 (async () => {

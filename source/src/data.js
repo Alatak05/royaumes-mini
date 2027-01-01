@@ -9,12 +9,12 @@ export const XP = [30, 120, 270, 750], GOLD = [80, 160, 320, 800], XP_HERO = 120
 export const CLS = [
   { n: 'Chevalier', rk: 0, cost: 0, role: 'Solide, au contact', hp: 6650, spd: 5.7, r: .62, col: '#c9d3e0', atk: { n: 'Épée', d: 'Tranche les ennemis devant toi', k: 'melee', dmg: 410, cd: .62, range: 2.7, arc: 1.15 },
     s: { n: 'Charge', d: 'Fonce et assomme', cd: 7, k: 'dash', dist: 6.5, dmg: 670, stun: .8 }, u: { n: 'Rempart', d: 'Dégâts reçus divisés par 2, et soin', k: 'guard', t: 3, heal: .3 } },
-  { n: 'Magicien', rk: 0, cost: 350, role: 'Explosions à distance', hp: 4900, spd: 5.9, r: .55, col: '#ff7a2f', atk: { n: 'Étincelle', d: 'Lance un projectile de feu', k: 'shot', dmg: 440, cd: .68, range: 8.5, v: 17, look: 0 },
-    s: { n: 'Boule de feu', d: 'Explose en touchant', cd: 6, k: 'shot', dmg: 1140, range: 10, v: 14, look: 1, splash: 2.6, r: .5 }, u: { n: 'Givre', d: 'Gèle tout autour de toi', k: 'nova', r: 5, dmg: 900, stun: 2 } },
+  { n: 'Magicien', rk: 1, cost: 800, role: 'Explosions à distance', hp: 5900, spd: 5.9, r: .55, col: '#ff7a2f', atk: { n: 'Étincelle', d: 'Lance un projectile de feu', k: 'shot', dmg: 510, cd: .68, range: 8.5, v: 17, look: 0 },
+    s: { n: 'Boule de feu', d: 'Explose en touchant', cd: 6, k: 'shot', dmg: 1370, range: 10, v: 14, look: 1, splash: 2.6, r: .5 }, u: { n: 'Givre', d: 'Gèle tout autour de toi', k: 'nova', r: 5, dmg: 1080, stun: 2 } },
   { n: 'Archer', rk: 0, cost: 350, role: 'Tire très loin', hp: 4200, spd: 6.1, r: .55, col: '#4fbf4a', atk: { n: 'Flèche', d: 'Tire très loin et très vite', k: 'shot', dmg: 350, cd: .55, range: 10.5, v: 24, look: 5 },
     s: { n: 'Rafale', d: '6 flèches en éventail', cd: 6, k: 'shot', dmg: 360, range: 9.5, v: 23, look: 5, count: 6, fan: .13 }, u: { n: 'Pluie de flèches', d: 'Une zone reste sous les flèches', k: 'zone', range: 10, r: 3.6, t: 4, dps: 780, look: 1 } },
-  { n: 'Nécromancien', rk: 1, cost: 800, role: 'Invoque des squelettes', hp: 6800, spd: 5.9, r: .55, col: '#7dff6b', atk: { n: 'Crâne maudit', d: 'Lance un projectile à distance', k: 'shot', dmg: 580, cd: .7, range: 8, v: 15, look: 6 },
-    s: { n: 'Squelettes', d: 'Appelle 3 squelettes pendant 5 s', cd: 9, k: 'sum', pet: 'squel', count: 3 }, u: { n: 'Armée des morts', d: '6 squelettes d\'un coup, pendant 5 s', k: 'sum', pet: 'squel', count: 6 } },
+  { n: 'Nécromancien', rk: 3, cost: 5000, role: 'Commande un squelette géant', hp: 8300, spd: 5.9, r: .55, col: '#7dff6b', atk: { n: 'Crâne maudit', d: 'Lance un projectile à distance', k: 'shot', dmg: 710, cd: .7, range: 8, v: 15, look: 6 },
+    s: { n: 'Squelettes', d: 'Appelle 3 squelettes pendant 5 s', cd: 9, k: 'sum', pet: 'squel', count: 3 }, u: { n: 'Squelette géant', d: 'Il combat jusqu\'à sa mort ou la tienne, sans jamais se soigner. Ton super ne se recharge pas tant qu\'il vit : réappuie pour le sacrifier', k: 'giant', pet: 'geant' } },
   { n: 'Ninja', rk: 1, cost: 800, role: 'Rapide et sournois', hp: 6750, spd: 6.7, r: .55, col: '#5b4bff', atk: { n: 'Lames jumelles', d: 'Frappe très vite, de tout près', k: 'melee', dmg: 350, cd: .36, range: 2.4, arc: 1 },
     s: { n: 'Lame éclair', d: 'Traverse les ennemis', cd: 5, k: 'dash', dist: 7.5, dmg: 1140, stun: 0 }, u: { n: 'Ombre', d: 'Invisible 5 s, prochain coup ×4', k: 'stealth', t: 5, mul: 4 } },
   { n: 'Tank', rk: 1, cost: 800, role: 'Gros chevalier, encaisse tout', hp: 8750, spd: 5.5, r: .78, col: '#7f93b5', atk: { n: 'Marteau', d: 'Frappe large les ennemis devant toi', k: 'melee', dmg: 410, cd: .8, range: 2.9, arc: 1.3 },
@@ -69,6 +69,7 @@ export const K = {
   chevalier: { n: 'Chevalier noir', b: 1, rk: 3, hp: 17500, dmg: 620, cd: 1.1, reach: 2.2, spd: 5.4, r: 1.1, ag: 11, h: 3, sp: { k: 'charge', cd: 6, dmg: 1050, dist: 10, w: .65 } },
   // Alliés invoqués (chiffres de base, puis bonus du maître)
   squel: { n: 'Squelette', pet: 1, hp: 475, dmg: 200, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 5 },
+  geant: { n: 'Squelette géant', pet: 1, keep: 1, size: 2.3, hp: 12000, dmg: 1000, cd: 1.5, reach: 2, spd: 5.6, r: 1.1, ag: 11, h: 3.5 }, // keep : vit jusqu'à sa mort, celle de son maître ou la fin de la phase, et bloque la charge du super
   dragon: { n: 'Dragon', pet: 1, hp: 6500, dmg: 620, cd: 1.1, range: 7.5, v: 15, look: 1, splash: 2, spd: 6.3, r: 1.2, ag: 10, h: 2.6, life: 18 },
   tourelle: { n: 'Tourelle', pet: 1, hp: 2000, dmg: 150, cd: .55, range: 8.5, v: 20, look: 12, spd: 0, r: .7, ag: 9.5, h: 1.7, life: 14 },
   // Armée du vainqueur

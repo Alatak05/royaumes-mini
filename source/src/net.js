@@ -87,7 +87,7 @@ export class Room {
     };
     const state = () => onState(this.connected);
     this.relays = [];
-    this.relays = (forced ? forced.split(',') : RELAYS).map(u => new Relay(u, 'rdd-mini/v9/' + code, text, state));
+    this.relays = (forced ? forced.split(',') : RELAYS).map(u => new Relay(u, 'rdd-mini/v10/' + code, text, state));
     this.wake = () => { if (!document.hidden) this.relays.forEach(r => { if (!r.ready || Date.now() - r.lastIn > 7000) r.kick(); }); };
     document.addEventListener('visibilitychange', this.wake);
     addEventListener('online', this.wake);
