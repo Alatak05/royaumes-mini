@@ -292,7 +292,9 @@ export class Sim {
       case 'revive': {
         const al = this.mate(h); if (al && (al.dead || al.out)) { al.dead = al.out = 0; this.cure(al); al.hp = Math.round(al.mhp * s.back); const p = this.free(h.x + Math.cos(m.a) * 1.4, h.y + Math.sin(m.a) * 1.4); this.warp(al, p.x, p.y); al.invul = 1.2; fx(3, p.x, p.y, 3); this.ev('h', al.id, al.hp); } else { this.heal(h, h.mhp * s.heal); fx(3, h.x, h.y, 2.5); } break;
       }
-      case 'decoy': this.double(h, s, h.x, h.y, mul); h.hid = s.t; for (const u of this.units.values()) if (u.tgt === h) u.tgt = null; fx(5, h.x, h.y, 1.5); break;
+      case 'decoy': { // Le leurre continue sur la lancée du vrai (ou reste sur place), sans jamais le suivre : il ne trahit pas où il est parti.
+        const q = h.inp, go = q ? Math.hypot(q.mx || 0, q.my || 0) > .2 : h.mv; this.double(h, s, h.x, h.y, mul).lone = { a: q && go ? Math.atan2(q.my, q.mx) : h.ang, go }; h.hid = s.t; for (const u of this.units.values()) if (u.tgt === h) u.tgt = null; fx(5, h.x, h.y, 1.5); break;
+      }
       case 'mirage': { // Le vrai change aussi de place, sinon il serait facile à suivre.
         for (const u of [...this.units.values()]) if (u.own === h.id) this.drop(u); const o = { x: h.x, y: h.y }, me = R() * (s.count + 1) | 0;
         for (let i = 0; i <= s.count; i++) { const b = m.a + Math.PI / 4 + i * Math.PI * 2 / (s.count + 1), p = this.free(o.x + Math.cos(b) * 1.7, o.y + Math.sin(b) * 1.7); fx(5, p.x, p.y, 1.3); if (i === me) this.warp(h, p.x, p.y); else this.double(h, s, p.x, p.y, mul); } break;
@@ -418,6 +420,7 @@ export class Sim {
       return;
     }
     if (u.own >= 0 && !k.spd) return;
+    if (u.lone) { const a = u.lone.a, x = u.x + Math.cos(a) * 1.5, y = u.y + Math.sin(a) * 1.5; if (u.lone.go && !solid(cellAt(x, y))) this.walk(u, x, y, k.spd, dt); else u.lone.go = false; return; }
     if (u.own >= 0) { const h = this.heroes[u.own]; const a = u.id * 2.4, gx = h.x + Math.cos(a) * 2, gy = h.y + Math.sin(a) * 2; if (Math.hypot(gx - u.x, gy - u.y) > .8) { const f = solid(cellAt(gx, gy)); this.walk(u, f ? h.x : gx, f ? h.y : gy, k.spd, dt); } return; }
     if (k.army && u.team < 2) { const H = this.hearts[1 - u.team]; return this.walk(u, H.x, 0, k.spd, dt); }
     if (!k.spd) return;
@@ -439,7 +442,7 @@ export class Sim {
   retarget(u, k) {
     const wild = u.team === 2, t = u.tgt;
     if (t && (!this.units.has(t.id) || !this.foe(u, t) || this.hidden(t, u) || dist(u, t) > (k.ag || 8) + 6 || (wild && Math.hypot(u.x - u.hx, u.y - u.hy) > 15))) { u.tgt = null; if (wild && Math.hypot(u.x - u.hx, u.y - u.hy) > 15) { u.think = 2; return; } }
-    if (u.own >= 0 && k.spd) { const h = this.heroes[u.own]; if (dist(u, h) > 13) { u.tgt = null; if (dist(u, h) > 22) Object.assign(u, this.free(h.x + R() - .5, h.y + R() - .5)); return; } }
+    if (u.own >= 0 && k.spd && !u.lone) { const h = this.heroes[u.own]; if (dist(u, h) > 13) { u.tgt = null; if (dist(u, h) > 22) Object.assign(u, this.free(h.x + R() - .5, h.y + R() - .5)); return; } }
     if (u.tgt && R() < .7) return;
     let b = null, bd = k.ag; for (const e of this.units.values()) if (this.foe(u, e) && !this.hidden(e, u)) {
       if (e.team === 2 && u.own < 0) continue; if (wild && e.own < 0 && !isHero(e)) continue; const d = dist(u, e) - e.r; if (d < bd) { bd = d; b = e; }

@@ -48,7 +48,7 @@ export const CLS = [
   { n: 'Ange Gardien', rk: 3, cost: 5000, role: 'Protège et ressuscite', hp: 5800, spd: 6.1, r: .6, col: '#fff0b0', atk: { n: 'Rayon céleste', d: 'Traverse tous les ennemis', k: 'shot', dmg: 400, cd: .6, range: 9, v: 20, look: 19, pierce: 1 },
     s: { n: 'Envol protecteur', d: 'Vole vers ton coéquipier et vous donne un bouclier à tous les deux', cd: 9, k: 'guardfly', range: 11, shield: 2200, t: 4 }, u: { n: 'Résurrection', d: 'Ramène ton coéquipier mort à tes côtés avec la moitié de sa vie. S\'il est vivant, soigne ta propre vie', k: 'revive', back: .5, heal: .5 } },
   { n: 'Maître des Illusions', rk: 3, cost: 5000, role: 'Se cache parmi ses doubles', hp: 6800, spd: 6.3, r: .58, col: '#ff8fd8', atk: { n: 'Cartes tranchantes', d: 'Traversent les ennemis, puis reviennent vers toi', k: 'shot', dmg: 380, cd: .62, range: 7.5, v: 19, look: 18, pierce: 1, boom: .7 },
-    s: { n: 'Leurre', d: 'Laisse un double à ta place (30 % de ta vie), invisible 2 s', cd: 9, k: 'decoy', pet: 'double', t: 2, life: 4 }, u: { n: 'Galerie des miroirs', d: '3 doubles (30 % de ta vie) attaquent avec toi 8 s. Tes ennemis ne savent pas lequel est le vrai', k: 'mirage', pet: 'double', count: 3, life: 8 } },
+    s: { n: 'Leurre', d: 'Un double (30 % de ta vie) continue sans toi, invisible 2 s', cd: 9, k: 'decoy', pet: 'double', t: 2, life: 4 }, u: { n: 'Galerie des miroirs', d: '3 doubles (30 % de ta vie) attaquent avec toi 8 s. Tes ennemis ne savent pas lequel est le vrai', k: 'mirage', pet: 'double', count: 3, life: 8 } },
 ];
 // Roulade, la même pour tous : courte, et intouchable pendant qu'elle dure.
 export const ROLL = { cd: 3, v: 15, t: .3 };
