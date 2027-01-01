@@ -305,7 +305,7 @@ export class Sim {
     return true;
   }
   mate(h) { return this.heroes.find(a => a !== h && a.team === h.team); }
-  double(h, s, x, y, mul) { const u = this.mk(s.pet, h.team, x, y, { own: h.id, mh: mul, md: mul }); u.life = s.life; u.ang = h.ang; return u; }
+  double(h, s, x, y, mul) { const u = this.mk(s.pet, h.team, x, y, { own: h.id, md: mul }); u.hp = u.mhp = Math.round(h.mhp * K[s.pet].part); u.life = s.life; u.ang = h.ang; return u; }
   roll(h, ax, ay) {
     if (h.cdR > .3 || h.stun > 0 || h.dead || h.out || h.dash || h.blade > 0 || this.step === P.INTRO || this.step === P.RESULT || this.step === P.END) return false;
     const a = ax || ay ? Math.atan2(ay, ax) : h.ang; h.cdR = ROLL.cd; h.roll = ROLL.t; h.ang = a; h.dash = { a, v: ROLL.v, t: ROLL.t }; this.ev('o', h.id); return true;

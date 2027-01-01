@@ -150,9 +150,9 @@ export class Render {
     });
     let lab = 4; for (const u of V.units.values()) {
       if (!near(u)) continue; const k = K[u.key]; if (u.key === 'spectre' && !(u.hp < u.mhp) && !eyes.some(a => Math.hypot(a.x - u.x, a.y - u.y) < 5.5)) continue;
-      if (u.key === 'double') { // Un double : pour les ennemis, exactement comme son maître (même barre de vie, même nom).
+      if (u.key === 'double') { // Un double : pour les ennemis, exactement comme son maître (même nom, même barre tant qu'il n'est pas touché).
         const H = V.heroes[u.own], foe = u.team !== my; if (!H) continue; seen.add(u.id); u.scale = 1.08; this.draw(u, this.obj(u.id, u.fl & 4 ? 'frog' : H.cls, u.team), dt, !!(u.fl & 512)); this.put(this.shadow, u.x, .02, u.y, .76, 1, .76); this.put(this.rings, u.x, .035, u.y, .92, 1, .92, null, TEAM[u.team]); if (V.g[u.team][5]) this.put(this.rings, u.x, .045, u.y, .67, 1, .67, null, '#ffb21f');
-        this.healthBar(u.x, 2.95, u.y, foe ? 1.9 : 1.2, foe ? H.hp / H.mhp : u.hp / u.mhp, TEAM[u.team]); if (foe && lab < this.names.length) this.label(this.names[lab++], u.x, 3.4, u.y, H.lvl, seats[u.own].name, u.team ? '#ff9a9a' : '#9fcaff'); continue;
+        this.healthBar(u.x, 2.95, u.y, foe ? 1.9 : 1.2, (foe ? H.hp / H.mhp : 1) * u.hp / u.mhp, TEAM[u.team]); if (foe && lab < this.names.length) this.label(this.names[lab++], u.x, 3.4, u.y, H.lvl, seats[u.own].name, u.team ? '#ff9a9a' : '#9fcaff'); continue;
       }
       const o = this.obj(u.id, u.fl & 4 ? 'frog' : u.key, u.team); seen.add(u.id); u.scale = Math.min(1, (this.time - (u.t0 ??= this.time)) * 4 + .1) * (k.size || 1); this.draw(u, o, dt, !!(u.fl & 512)); this.put(this.shadow, u.x, .02, u.y, u.team === 2 || !k.pet ? k.r * 1.1 : k.r, 1, k.r * 1.1);
       if (k.pet || k.army) this.put(this.shadow, u.x, .025, u.y, 0, 0, 0); if (u.hp < u.mhp || k.rk > 0 || u.key === 'coeur' || u.key === 'cheval' || k.keep) this.healthBar(u.x, k.h + .7 + (u.key === 'coeur' ? .6 : 0), u.y, u.key === 'boss' ? 5 : u.key === 'coeur' ? 3.6 : k.rk === 3 || u.key === 'cheval' || k.keep ? 3 : k.rk === 2 ? 2.2 : 1.4, u.hp / u.mhp, u.team === 2 ? '#ffc93b' : TEAM[u.team], u.team === 2 ? k.rk : -1);

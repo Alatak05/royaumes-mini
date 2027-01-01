@@ -48,7 +48,7 @@ export const CLS = [
   { n: 'Ange Gardien', rk: 3, cost: 5000, role: 'Protège et ressuscite', hp: 5800, spd: 6.1, r: .6, col: '#fff0b0', atk: { n: 'Rayon céleste', d: 'Traverse tous les ennemis', k: 'shot', dmg: 400, cd: .6, range: 9, v: 20, look: 19, pierce: 1 },
     s: { n: 'Envol protecteur', d: 'Vole vers ton coéquipier et vous donne un bouclier à tous les deux', cd: 9, k: 'guardfly', range: 11, shield: 2200, t: 4 }, u: { n: 'Résurrection', d: 'Ramène ton coéquipier mort à tes côtés avec la moitié de sa vie. S\'il est vivant, soigne ta propre vie', k: 'revive', back: .5, heal: .5 } },
   { n: 'Maître des Illusions', rk: 3, cost: 5000, role: 'Se cache parmi ses doubles', hp: 6800, spd: 6.3, r: .58, col: '#ff8fd8', atk: { n: 'Cartes tranchantes', d: 'Traversent les ennemis, puis reviennent vers toi', k: 'shot', dmg: 380, cd: .62, range: 7.5, v: 19, look: 18, pierce: 1, boom: .7 },
-    s: { n: 'Leurre', d: 'Laisse un double à ta place et te rend invisible 2 s', cd: 9, k: 'decoy', pet: 'double', t: 2, life: 4 }, u: { n: 'Galerie des miroirs', d: '3 doubles attaquent avec toi 8 s. Tes ennemis ne savent pas lequel est le vrai', k: 'mirage', pet: 'double', count: 3, life: 8 } },
+    s: { n: 'Leurre', d: 'Laisse un double à ta place (30 % de ta vie), invisible 2 s', cd: 9, k: 'decoy', pet: 'double', t: 2, life: 4 }, u: { n: 'Galerie des miroirs', d: '3 doubles (30 % de ta vie) attaquent avec toi 8 s. Tes ennemis ne savent pas lequel est le vrai', k: 'mirage', pet: 'double', count: 3, life: 8 } },
 ];
 // Roulade, la même pour tous : courte, et intouchable pendant qu'elle dure.
 export const ROLL = { cd: 3, v: 15, t: .3 };
@@ -74,9 +74,9 @@ export const K = {
   zombie: { n: 'Zombie', b: 1, rk: 0, hp: 600, dmg: 120, cd: 1.3, reach: 1, spd: 2.9, r: .5, ag: 10, h: 1.6, extra: 1, life: 25 },
   chevalier: { n: 'Chevalier noir', b: 1, rk: 3, hp: 17500, dmg: 620, cd: 1.1, reach: 2.2, spd: 5.4, r: 1.1, ag: 11, h: 3, sp: { k: 'charge', cd: 6, dmg: 1050, dist: 10, w: .65 } },
   // Alliés invoqués (chiffres de base, puis bonus du maître)
-  squel: { n: 'Squelette', pet: 1, hp: 475, dmg: 200, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 5 },
+  squel: { n: 'Squelette', pet: 1, hp: 950, dmg: 200, cd: .9, reach: 1.1, spd: 6.3, r: .45, ag: 8, h: 1.5, life: 5 },
   geant: { n: 'Squelette géant', pet: 1, keep: 1, size: 2.3, hp: 12000, dmg: 1000, cd: 1.5, reach: 2, spd: 5.6, r: 1.1, ag: 11, h: 3.5 }, // keep : vit jusqu'à sa mort, celle de son maître ou la fin de la phase, et bloque la charge du super
-  double: { n: 'Double', pet: 1, hp: 3000, dmg: 170, cd: .7, range: 7, v: 19, look: 18, spd: 6, r: .58, ag: 11, h: 2.4, life: 8 }, // affiché comme son maître
+  double: { n: 'Double', pet: 1, hp: 2040, part: .3, dmg: 170, cd: .7, range: 7, v: 19, look: 18, spd: 6, r: .58, ag: 11, h: 2.4, life: 8 }, // affiché comme son maître
   dragon: { n: 'Dragon', pet: 1, hp: 6500, dmg: 620, cd: 1.1, range: 7.5, v: 15, look: 1, splash: 2, spd: 6.3, r: 1.2, ag: 10, h: 2.6, life: 18 },
   tourelle: { n: 'Tourelle', pet: 1, hp: 2000, dmg: 150, cd: .55, range: 8.5, v: 20, look: 12, spd: 0, r: .7, ag: 9.5, h: 1.7, life: 14 },
   // Armée du vainqueur
