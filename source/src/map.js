@@ -102,3 +102,10 @@ export function steer(x, y, tx, ty, out) {
   }
   const d = Math.hypot(bx - x, by - y) || 1; out.x = (bx - x) / d; out.y = (by - y) / d; return out;
 }
+
+// Mur de roche : un segment épais. w : { x, y, a, w } (centre, angle, demi-longueur).
+const WALL = .45;
+const near = (w, x, y) => { const c = Math.cos(w.a), s = Math.sin(w.a), l = Math.max(-w.w, Math.min(w.w, (x - w.x) * c + (y - w.y) * s)); return { x: w.x + c * l, y: w.y + s * l, nx: -s, ny: c }; };
+export const wallAt = (w, x, y, r = 0) => { const q = near(w, x, y); return Math.hypot(x - q.x, y - q.y) < WALL + r; };
+export function wallPush(w, p, r) { const q = near(w, p.x, p.y), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy), m = WALL + r; if (d >= m) return false; const ux = d > 1e-3 ? dx / d : q.nx, uy = d > 1e-3 ? dy / d : q.ny; p.x = q.x + ux * m; p.y = q.y + uy * m; return true; }
+export const wallCross = (w, x, y, tx, ty) => { const d = Math.hypot(tx - x, ty - y); for (let s = .3; s < d; s += .35) if (wallAt(w, x + (tx - x) * s / d, y + (ty - y) * s / d)) return true; return false; };

@@ -1,5 +1,5 @@
 // La partie : tout est décidé ici, sur un seul téléphone (l'hôte). Aucun affichage, donc testable sous Node.
-import { cellAt, solid, inBush, biomeOf, collide, steer, clearShot, ARENA, HEART_X, X0, Y0, T, COLS, MAP_ROWS, grid } from './map.js';
+import { cellAt, solid, inBush, biomeOf, collide, steer, clearShot, ARENA, HEART_X, X0, Y0, T, COLS, MAP_ROWS, grid, wallAt, wallPush, wallCross } from './map.js';
 import { autoAim } from './aim.js';
 import { CLS, K, KN, stageOf, priceOf, P, TIME, SHOP, LV_MAX, LV_UP, UP_BONUS, xpNeed, XP, GOLD, XP_HERO, ROLL, BOSS, ARENA_DMG, rankOf } from './data.js';
 
@@ -12,7 +12,7 @@ for (let r = 1; r < MAP_ROWS; r++) for (let c = 6; c < COLS - 6; c++) {
   const x = X0 + c * T + 1, y = Y0 + r * T + 1, b = biomeOf(y); if (b < 0 || grid[r * COLS + c]) continue;
   FREE[b].push({ x, y });
 }
-const isHero = u => u.cls !== undefined;
+const isHero = u => u.cls !== undefined, real = u => isHero(u) || u.key === 'double'; // un double trompe aussi les sorts qui visent les héros d'abord
 
 export class Sim {
   constructor(seats) {
@@ -47,7 +47,7 @@ export class Sim {
   ev(...a) { this.evs.push([this.evId++, ...a]); }
   say(...a) { this.ev('m', ...a); }
   hpMax(h) { return Math.round(CLS[h.cls].hp * (1 + LV_UP * (h.lvl - 1)) * (1 + UP_BONUS * (this.teams?.[h.team].up[1] || 0))); }
-  mult(h) { return (1 + LV_UP * (h.lvl - 1)) * (1 + UP_BONUS * this.teams[h.team].up[0]) * (h.titan > 0 ? 1.5 : 1) * (h.rage > 0 ? 1.3 : 1) * (1 + (CLS[h.cls].atk.soul || 0) * (h.souls || 0)); }
+  mult(h) { return (1 + LV_UP * (h.lvl - 1)) * (1 + UP_BONUS * this.teams[h.team].up[0]) * (h.titan > 0 || h.stone > 0 ? 1.5 : 1) * (h.rage > 0 ? 1.3 : 1) * (1 + (CLS[h.cls].atk.soul || 0) * (h.souls || 0)); }
   soul(h, n) { if (h && CLS[h.cls].atk.soul) h.souls = Math.min(10, (h.souls || 0) + n); }
   refresh(h) { const f = h.hp / h.mhp; h.mhp = this.hpMax(h); h.hp = Math.round(h.mhp * f); h.r = CLS[h.cls].r; }
   get frozen() { return this.step >= P.INTRO && this.step <= P.RESULT; }
@@ -63,10 +63,11 @@ export class Sim {
     if (u.parry > 0) { // Parade : rien ne passe, et le coup repart vers celui qui l'a donné.
       if (src && src !== u && !(src.parry > 0)) { this.ev('l', +u.x.toFixed(1), +u.y.toFixed(1), +src.x.toFixed(1), +src.y.toFixed(1)); this.hurt(src, n * CLS[u.cls].s.refl, u); } return 0;
     }
-    if (u.guard > 0) n *= .5;
+    if (u.guard > 0) n *= .5; if (u.stone > 0) n *= .7;
     if (this.step === P.FIGHT) n *= ARENA_DMG; // héros et invocations
     if (src && this.teams[src.team]?.boss > 0) n *= 1 + BOSS.bonus; // héros, invocations et armée
     if (u.key === 'coeur') { const h = src && src.own < 0 && !isHero(src); n *= h ? 1 : .55; }
+    if (u.shield > 0) { const a = Math.min(u.shield, n); u.shield -= a; n -= a; if (n < 1) { u.hurt = this.t; if (isHero(u) && src) { const o = isHero(src) ? src : this.heroes[src.own]; if (o) this.defend(u, o); } return 0; } } // bouclier de l'Ange Gardien
     n = Math.max(1, Math.round(n)); const real = Math.min(n, u.hp); u.hp -= n; u.hurt = this.t;
     const h = src ? isHero(src) ? src : src.own >= 0 ? this.heroes[src.own] : null : null;
     if (h && u.team === 2) (u.by ||= {})[h.id] = this.t;
@@ -84,7 +85,7 @@ export class Sim {
   // raw : soin déjà proportionnel aux dégâts, donc pas réduit une seconde fois dans l'arène.
   heal(u, n, raw) { if (u.hp <= 0 || u.dead || K[u.key]?.keep) return; if (this.step === P.FIGHT && isHero(u) && !raw) n *= ARENA_DMG; n = Math.min(Math.round(n), u.mhp - u.hp); if (n > 0) { u.hp += n; this.ev('h', u.id, n); } }
   area(src, x, y, r, dmg, o = {}) { for (const u of [...this.units.values()]) if (this.foe(src, u) && this.near(src, u, x, y, r + u.r * .85)) { this.hurt(u, dmg, src); if (o.stun) this.stun(u, o.stun, o.frog); if (o.slow) u.slow = Math.max(u.slow || 0, o.slow); } }
-  stun(u, t, frog) { if (u.key === 'coeur' || u.key === 'cheval' || u.guard > 0 || u.titan > 0 || u.parry > 0 || u.blade > 0) return; if (u.key && K[u.key].rk === 3) t *= .4; u.stun = Math.max(u.stun, t); u.wind = 0; u.act = null; if (frog) u.frog = t; }
+  stun(u, t, frog) { if (u.key === 'coeur' || u.key === 'cheval' || u.guard > 0 || u.titan > 0 || u.stone > 0 || u.parry > 0 || u.blade > 0) return; if (u.key && K[u.key].rk === 3) t *= .4; u.stun = Math.max(u.stun, t); u.wind = 0; u.act = null; if (frog) u.frog = t; }
   die(u, src, h) {
     u.hp = 0; this.ev('k', u.id, isHero(u) ? 200 + u.cls : K[u.key].i, +u.x.toFixed(1), +u.y.toFixed(1), h ? h.id : -1);
     if (isHero(u)) {
@@ -131,7 +132,7 @@ export class Sim {
     if (step === P.END) this.say('end', this.winner);
   }
   // Rien ne suit un héros d'une phase à l'autre : ni poison, ni étourdissement, ni bonus de sort.
-  cure(h) { h.stun = h.slow = h.frog = h.pois = h.hid = h.phx = h.guard = h.titan = h.rage = h.whirl = h.parry = h.blade = 0; h.pend = null; }
+  cure(h) { h.stun = h.slow = h.frog = h.pois = h.hid = h.phx = h.guard = h.titan = h.rage = h.whirl = h.parry = h.blade = h.stone = h.shield = 0; h.pend = null; }
   home(h) { h.dead = h.out = 0; this.cure(h); h.hp = h.mhp; const b = base(h.team); this.warp(h, b.x, h.slot ? 2.5 : -2.5); }
   warp(h, x, y) { h.x = x; h.y = y; h.tp = (h.tp + 1) % 1000; h.dash = h.sw = null; h.past = []; if (h.hist) h.hist.length = 0; h.br.goal = null; if (h.inp) h.inp.fire = 0; }
   army(team, mul, n = 4, life = 1) { // life : vie du cheval en plus, selon le prix payé
@@ -173,13 +174,13 @@ export class Sim {
   // Une classe payée reste à toi : tu peux y revenir gratuitement au château.
   become(h, i) {
     const c = CLS[i], paid = !(h.has >> i & 1); if (!c || i === h.cls || !this.atHome(h) || (paid && h.gold < c.cost)) return false;
-    if (paid) { h.gold -= c.cost; h.has |= 1 << i; } h.cls = i; h.whirl = h.rage = h.titan = h.hid = h.phx = h.parry = h.blade = h.souls = 0; for (const u of [...this.units.values()]) if (u.own === h.id && u.key) this.drop(u);
+    if (paid) { h.gold -= c.cost; h.has |= 1 << i; } h.cls = i; h.whirl = h.rage = h.titan = h.hid = h.phx = h.parry = h.blade = h.souls = h.stone = h.shield = 0; for (const u of [...this.units.values()]) if (u.own === h.id && u.key) this.drop(u);
     this.refresh(h); this.ev('c', h.id, i, paid ? 1 : 0); return true;
   }
   // ---------- attaques des héros ----------
   aim(h, range, ax, ay) {
     if (ax || ay) return { a: Math.atan2(ay, ax), d: Math.min(1, Math.hypot(ax, ay)) * range };
-    const L = []; for (const u of this.units.values()) if (this.foe(h, u) && !this.hidden(u, h)) L.push({ u, x: u.x, y: u.y, r: u.r, hero: isHero(u) });
+    const L = []; for (const u of this.units.values()) if (this.foe(h, u) && !this.hidden(u, h)) L.push({ u, x: u.x, y: u.y, r: u.r, hero: real(u) });
     return autoAim(h.x, h.y, L, range) || { a: h.ang, d: range * .7 };
   }
   // ---------- toucher ce que l'on voit ----------
@@ -187,6 +188,9 @@ export class Sim {
   track(u) { const H = u.hist ||= []; if (H.length > 9) H.push(H.shift()); else H.push([0, 0, 0]); const e = H[H.length - 1]; e[0] = this.t; e[1] = u.x; e[2] = u.y; }
   seenAt(u, src) { const lag = src?.lag || 0, H = u.hist; if (lag < .03 || !H?.length) return u; let e = H[0]; for (const q of H) if (q[0] <= this.t - lag) e = q; return { x: e[1], y: e[2] }; }
   near(src, u, x, y, r) { if (Math.hypot(u.x - x, u.y - y) < r) return true; const p = this.seenAt(u, src); return p !== u && Math.hypot(p.x - x, p.y - y) < r; }
+  // Mur de roche adverse entre deux points ?
+  walled(team, x, y, tx, ty) { return this.zones.some(z => z.wall && z.src.team !== team && wallCross(z, x, y, tx, ty)); }
+  block() { for (const z of this.zones) if (z.wall) for (const u of this.units.values()) if (u.team !== z.src.team && u.key !== 'coeur' && !u.dead && !u.out && !(u.blade > 0) && !u.dash?.jump && wallPush(z, u, Math.min(u.r, .8))) collide(u, .5); }
   // Un coup évité par une roulade le dit à l'écran, pour ne pas passer pour un raté du jeu.
   dodged(src, u) { if (isHero(u) && isHero(src) && u.team !== src.team && u.roll > 0 && !u.dead && !u.out && this.t - (u.dodgeT ?? -9) > .5) { u.dodgeT = this.t; this.ev('e', u.id); } }
   // Un coup au contact reste dangereux un court instant : l'ennemi qui entre dedans est touché.
@@ -195,7 +199,7 @@ export class Sim {
     for (const u of [...this.units.values()]) {
       if (u.team === h.team || w.hit.has(u.id)) continue; const pad = isHero(u) ? .25 : 0;
       const ok = [u, this.seenAt(u, h)].some(p => { const d = dist(h, p); return d < w.rg + u.r + pad && (d < u.r + .8 || Math.abs(wrap(Math.atan2(p.y - h.y, p.x - h.x) - w.a)) < w.arc + Math.asin(Math.min(1, u.r / d))); });
-      if (!ok) continue; if (!this.foe(h, u)) { this.dodged(h, u); continue; } w.hit.add(u.id); const n = this.hurt(u, w.dmg, h); if (w.steal) this.heal(h, n * w.steal, 1);
+      if (!ok || this.walled(h.team, h.x, h.y, u.x, u.y)) continue; if (!this.foe(h, u)) { this.dodged(h, u); continue; } w.hit.add(u.id); const n = this.hurt(u, w.dmg, h); if (w.steal) this.heal(h, n * w.steal, 1);
     }
   }
   attack(h, ax, ay) {
@@ -203,8 +207,8 @@ export class Sim {
     h.cdA = a.cd * (h.rage > 0 ? .75 : 1); h.ang = m.a; h.an = (h.an + 1) % 100; h.lastFire = this.t; h.fireAng = m.a;
     if (h.hid > 0) { mul *= CLS[h.cls].u.mul || 1; h.hid = 0; }
     if (a.k === 'melee') {
-      if (a.fire) this.ev('f', +h.x.toFixed(1), +h.y.toFixed(1), +m.a.toFixed(2), a.range, h.id); else this.ev('v', h.id, a.range * (h.titan > 0 ? 1.25 : 1));
-      const rg = a.range * (h.titan > 0 ? 1.25 : 1);
+      if (a.fire) this.ev('f', +h.x.toFixed(1), +h.y.toFixed(1), +m.a.toFixed(2), a.range, h.id); else this.ev('v', h.id, a.range * (h.titan > 0 || h.stone > 0 ? 1.25 : 1));
+      const rg = a.range * (h.titan > 0 || h.stone > 0 ? 1.25 : 1);
       h.sw = { t: this.t + .12, a: m.a, rg, arc: a.arc, dmg: a.dmg * mul, steal: a.steal, hit: new Set() }; this.blow(h);
       if (a.combo) { h.combo = this.t - (h.comboT ?? -9) < a.cd + .6 ? h.combo + 1 : 1; h.comboT = this.t; if (h.combo >= 3) { h.combo = 0; this.shoot(h, a.combo, m.a, a.combo.dmg * mul); } }
     } else this.shoot(h, a, m.a, a.dmg * mul);
@@ -212,7 +216,7 @@ export class Sim {
   shoot(src, s, a, dmg, home = null) {
     const n = s.count || 1;
     for (let i = 0; i < n; i++) {
-      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set(), home, tp: home?.tp }; if (home) sh.left = 60;
+      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set(), home, tp: home?.tp, mend: s.mend, boom: s.boom && isHero(src) ? s.boom : 0 }; if (home) sh.left = 60;
       this.shots.push(sh); this.ev('s', sh.id, +sh.x.toFixed(1), +sh.y.toFixed(1), +b.toFixed(3), sh.v, sh.left, sh.look, isHero(src) ? src.id : -1, home ? home.id : -1);
     }
   }
@@ -237,7 +241,7 @@ export class Sim {
       }
       case 'parry': h.parry = s.t; fx(11, h.x, h.y, 1.8); break;
       case 'blink': {
-        const foes = last => [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && dist(u, h) < s.r + (last ? 3 : 0)).sort((a, b) => (a === last) - (b === last) || isHero(b) - isHero(a) || dist(a, h) - dist(b, h));
+        const foes = last => [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && dist(u, h) < s.r + (last ? 3 : 0)).sort((a, b) => (a === last) - (b === last) || real(b) - real(a) || dist(a, h) - dist(b, h));
         if (!foes().length) { h.sup = 100; return false; } h.blade = s.hits * s.gap + .25; h.invul = Math.max(h.invul, h.blade); let last = null;
         for (let i = 0; i < s.hits; i++) this.later.push({ t: .08 + i * s.gap, f: () => {
           if (h.dead || h.out || !(h.blade > 0)) return; const u = foes(last)[0]; if (!u) return; last = u; const a = i * 2.4 + m.a, p = this.free(u.x + Math.cos(a) * (u.r + 1), u.y + Math.sin(a) * (u.r + 1));
@@ -245,7 +249,7 @@ export class Sim {
         } }); break;
       }
       case 'hook': {
-        const L = [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && u.key !== 'cheval' && u.key !== 'boss' && !(u.parry > 0) && [u, this.seenAt(u, h)].some(p => { const X = p.x - h.x, Y = p.y - h.y, f = X * Math.cos(m.a) + Y * Math.sin(m.a); return f > -.3 && f < s.range + u.r && Math.abs(Y * Math.cos(m.a) - X * Math.sin(m.a)) < s.w / 2 + u.r; }) && clearShot(h.x, h.y, u.x, u.y)).sort((a, b) => isHero(b) - isHero(a) || dist(a, h) - dist(b, h)).slice(0, s.max);
+        const L = [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && u.key !== 'cheval' && u.key !== 'boss' && !(u.parry > 0) && !(u.stone > 0) && [u, this.seenAt(u, h)].some(p => { const X = p.x - h.x, Y = p.y - h.y, f = X * Math.cos(m.a) + Y * Math.sin(m.a); return f > -.3 && f < s.range + u.r && Math.abs(Y * Math.cos(m.a) - X * Math.sin(m.a)) < s.w / 2 + u.r; }) && clearShot(h.x, h.y, u.x, u.y)).sort((a, b) => real(b) - real(a) || dist(a, h) - dist(b, h)).slice(0, s.max);
         if (!L.length) this.ev('l', +h.x.toFixed(1), +h.y.toFixed(1), +X.toFixed(1), +Y.toFixed(1));
         L.forEach((u, i) => { this.ev('l', +h.x.toFixed(1), +h.y.toFixed(1), +u.x.toFixed(1), +u.y.toFixed(1)); const a = m.a + (i ? (i % 2 ? .8 : -.8) : 0), d = Math.min(dist(u, h), h.r + u.r + .7), p = this.free(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d); this.hurt(u, s.dmg * mul, h); if (u.hp <= 0) return; if (isHero(u)) this.warp(u, p.x, p.y); else { u.x = p.x; u.y = p.y; } this.stun(u, s.stun); }); break;
       }
@@ -260,7 +264,7 @@ export class Sim {
       case 'drain': { fx(6, h.x, h.y, s.r); let n = 0; for (const u of [...this.units.values()]) if (this.foe(h, u) && dist(u, h) < s.r + u.r * .7) { this.hurt(u, s.dmg * mul, h); n++; } this.heal(h, h.mhp * Math.min(.6, n * s.heal)); break; }
       case 'dome': this.zones.push({ id: this.next++, look: 3, x: h.x, y: h.y, r: s.r, t: s.t, dps: s.dps * mul, src: h, tick: 0, ally: 1 }); fx(3, h.x, h.y, s.r); break;
       case 'barrage': for (let i = 0; i < s.bombs; i++) { const b = R() * 6.28, q = i ? Math.sqrt(R()) * (s.r - 1) : 0, x = X + Math.cos(b) * q, y = Y + Math.sin(b) * q, w = s.wait + i * .13; this.ev('w', 0, +x.toFixed(1), +y.toFixed(1), s.rad, +w.toFixed(2), 0, h.team); this.later.push({ t: w, f: () => { fx(7, x, y, s.rad); this.area(h, x, y, s.rad, s.dmg * mul, s); } }); } break;
-      case 'judge': for (const u of [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && dist(u, h) < s.r).sort((a, b) => isHero(b) - isHero(a) || b.hp - a.hp).slice(0, s.max)) { const x = u.x, y = u.y; this.ev('w', 0, +x.toFixed(1), +y.toFixed(1), 1.6, s.wait, 0, h.team); this.later.push({ t: s.wait, f: () => { this.ev('j', +x.toFixed(1), +y.toFixed(1)); if (this.units.has(u.id) && this.foe(h, u) && Math.hypot(u.x - x, u.y - y) < 1.7 + u.r) this.hurt(u, s.dmg * mul, h); } }); } break;
+      case 'judge': for (const u of [...this.units.values()].filter(u => this.foe(h, u) && u.key !== 'coeur' && dist(u, h) < s.r).sort((a, b) => real(b) - real(a) || b.hp - a.hp).slice(0, s.max)) { const x = u.x, y = u.y; this.ev('w', 0, +x.toFixed(1), +y.toFixed(1), 1.6, s.wait, 0, h.team); this.later.push({ t: s.wait, f: () => { this.ev('j', +x.toFixed(1), +y.toFixed(1)); if (this.units.has(u.id) && this.foe(h, u) && Math.hypot(u.x - x, u.y - y) < 1.7 + u.r) this.hurt(u, s.dmg * mul, h); } }); } break;
       case 'stealth': h.hid = s.t; for (const u of this.units.values()) if (u.tgt === h) u.tgt = null; fx(5, h.x, h.y, 1.5); break;
       case 'nova': fx(s.look ?? 2, h.x, h.y, s.r); this.area(h, h.x, h.y, s.r, s.dmg * mul, s); break;
       case 'taunt': fx(1, h.x, h.y, s.r); h.guard = Math.max(h.guard, s.t); this.area(h, h.x, h.y, s.r, s.dmg * mul, s); for (const u of this.units.values()) if (!isHero(u) && this.foe(h, u) && dist(u, h) < s.r + 3) u.tgt = h; break;
@@ -275,6 +279,23 @@ export class Sim {
         }
         if (pts.length < 4) pts.push(+X.toFixed(1), +Y.toFixed(1)); this.ev('l', ...pts); break;
       }
+      case 'rampart': {
+        const d = Math.max(1.6, Math.min(s.range, m.d)), x = h.x + Math.cos(m.a) * d, y = h.y + Math.sin(m.a) * d, z = { id: this.next++, look: 11, x, y, r: s.w, w: s.w, a: m.a + Math.PI / 2, wall: 1, t: s.t, dps: 0, src: h, tick: 0 };
+        for (const u of [...this.units.values()]) if (this.foe(h, u) && wallAt(z, u.x, u.y, u.r + .5)) this.hurt(u, s.dmg * mul, h); this.zones.push(z); fx(1, x, y, s.w); break;
+      }
+      case 'golem': h.stone = s.t; h.stun = h.slow = 0; this.heal(h, h.mhp * s.heal); fx(1, h.x, h.y, 2.6); break;
+      case 'guardfly': {
+        const al = this.mate(h), ok = al && !al.dead && !al.out && dist(al, h) < s.range + 1.5, v = s.shield * mul * (this.step === P.FIGHT ? ARENA_DMG : 1), give = a => { a.shield = Math.max(a.shield || 0, v); a.shT = s.t; fx(3, a.x, a.y, 1.6); };
+        give(h); if (ok) { const a = Math.atan2(al.y - h.y, al.x - h.x), l = Math.max(.3, dist(al, h) - 1); h.ang = h.fireAng = a; h.dash = { a, v: l / .5, t: .5, jump: 1 }; h.invul = Math.max(h.invul, .5); this.later.push({ t: .5, f: () => { if (!h.inp && !h.dead && !h.out) Object.assign(h, this.free(h.x, h.y)); if (!al.dead && !al.out) give(al); } }); } break;
+      }
+      case 'revive': {
+        const al = this.mate(h); if (al && (al.dead || al.out)) { al.dead = al.out = 0; this.cure(al); al.hp = Math.round(al.mhp * s.back); const p = this.free(h.x + Math.cos(m.a) * 1.4, h.y + Math.sin(m.a) * 1.4); this.warp(al, p.x, p.y); al.invul = 1.2; fx(3, p.x, p.y, 3); this.ev('h', al.id, al.hp); } else { this.heal(h, h.mhp * s.heal); fx(3, h.x, h.y, 2.5); } break;
+      }
+      case 'decoy': this.double(h, s, h.x, h.y, mul); h.hid = s.t; for (const u of this.units.values()) if (u.tgt === h) u.tgt = null; fx(5, h.x, h.y, 1.5); break;
+      case 'mirage': { // Le vrai change aussi de place, sinon il serait facile à suivre.
+        for (const u of [...this.units.values()]) if (u.own === h.id) this.drop(u); const o = { x: h.x, y: h.y }, me = R() * (s.count + 1) | 0;
+        for (let i = 0; i <= s.count; i++) { const b = m.a + Math.PI / 4 + i * Math.PI * 2 / (s.count + 1), p = this.free(o.x + Math.cos(b) * 1.7, o.y + Math.sin(b) * 1.7); fx(5, p.x, p.y, 1.3); if (i === me) this.warp(h, p.x, p.y); else this.double(h, s, p.x, p.y, mul); } break;
+      }
       case 'giant': { const p = this.free(h.x + Math.cos(m.a) * 2.2, h.y + Math.sin(m.a) * 2.2); h.big = this.mk(s.pet, h.team, p.x, p.y, { own: h.id, mh: mul, md: mul }); h.big.t0 = this.t; fx(5, p.x, p.y, 3); break; }
       case 'sum': {
         const mine = [...this.units.values()].filter(u => u.own === h.id && !K[u.key]?.keep); if (s.count === 1) for (const u of mine.splice(0)) this.drop(u); while (mine.length + s.count > 9) this.drop(mine.shift());
@@ -283,6 +304,8 @@ export class Sim {
     }
     return true;
   }
+  mate(h) { return this.heroes.find(a => a !== h && a.team === h.team); }
+  double(h, s, x, y, mul) { const u = this.mk(s.pet, h.team, x, y, { own: h.id, mh: mul, md: mul }); u.life = s.life; u.ang = h.ang; return u; }
   roll(h, ax, ay) {
     if (h.cdR > .3 || h.stun > 0 || h.dead || h.out || h.dash || h.blade > 0 || this.step === P.INTRO || this.step === P.RESULT || this.step === P.END) return false;
     const a = ax || ay ? Math.atan2(ay, ax) : h.ang; h.cdR = ROLL.cd; h.roll = ROLL.t; h.ang = a; h.dash = { a, v: ROLL.v, t: ROLL.t }; this.ev('o', h.id); return true;
@@ -296,11 +319,11 @@ export class Sim {
     if (this.playing) for (const u of [...this.units.values()]) if (!isHero(u) && this.units.has(u.id) && (!this.frozen || u.own >= 0)) this.unit(u, dt);
     this.wildSpawn(dt); if (this.playing) for (const t of this.teams) if (t.boss > 0) t.boss = Math.max(0, t.boss - dt);
     for (const l of this.later.splice(0)) { l.t -= dt; if (l.t <= 0) l.f(); else this.later.push(l); }
-    const L = this.shots; for (let i = L.length - 1; i >= 0; i--) if (this.fly(L[i], dt)) L.splice(i, 1); if (this.step === P.END) return; // un tir peut finir la partie
+    const L = this.shots; this.fresh = []; for (let i = L.length - 1; i >= 0; i--) if (this.fly(L[i], dt)) L.splice(i, 1); L.push(...this.fresh); if (this.step === P.END) return; // un tir peut finir la partie
     this.gates();
-    for (const z of this.zones) { z.t -= dt; if (z.gate) continue; if (z.pull) this.suck(z, dt); z.tick -= dt; const hit = z.tick <= 0; if (hit) z.tick = .5; for (const u of [...this.units.values()]) if (this.foe(z.src, u) && dist(u, z) < z.r + u.r * .5) { u.slow = .4; if (hit) this.hurt(u, z.dps * .5, z.src); } if (z.ally) for (const a of this.heroes) if (a.team === z.src.team && !a.dead && !a.out && dist(a, z) < z.r) a.guard = Math.max(a.guard, .3); }
+    for (const z of this.zones) { z.t -= dt; if (z.gate || z.wall) continue; if (z.pull) this.suck(z, dt); z.tick -= dt; const hit = z.tick <= 0; if (hit) z.tick = .5; for (const u of [...this.units.values()]) if (this.foe(z.src, u) && dist(u, z) < z.r + u.r * .5) { u.slow = .4; if (hit) this.hurt(u, z.dps * .5, z.src); } if (z.ally) for (const a of this.heroes) if (a.team === z.src.team && !a.dead && !a.out && dist(a, z) < z.r) a.guard = Math.max(a.guard, .3); }
     this.zones = this.zones.filter(z => z.t > 0);
-    this.push(); for (const u of this.units.values()) this.track(u); this.gone = this.gone.filter(g => this.t - g[1] < 1.2);
+    this.push(); this.block(); for (const u of this.units.values()) this.track(u); this.gone = this.gone.filter(g => this.t - g[1] < 1.2);
   }
   // Portails : un héros de l'équipe qui entre dans l'un sort par l'autre ; il doit en sortir avant de le reprendre.
   gates() {
@@ -308,7 +331,7 @@ export class Sim {
   }
   // Trou noir : il attire les ennemis. Le téléphone d'un joueur visé applique lui-même l'attraction à son héros.
   suck(z, dt) {
-    for (const u of this.units.values()) { if (!this.foe(z.src, u) || u.key === 'coeur' || u.key === 'boss' || u.key === 'cheval' || (isHero(u) && u.human)) continue; const d = dist(u, z); if (d > z.r || d < .4) continue; u.x += (z.x - u.x) / d * z.pull * dt; u.y += (z.y - u.y) / d * z.pull * dt; collide(u, Math.min(u.r, .8)); }
+    for (const u of this.units.values()) { if (!this.foe(z.src, u) || u.key === 'coeur' || u.key === 'boss' || u.key === 'cheval' || u.stone > 0 || (isHero(u) && u.human)) continue; const d = dist(u, z); if (d > z.r || d < .4) continue; u.x += (z.x - u.x) / d * z.pull * dt; u.y += (z.y - u.y) / d * z.pull * dt; collide(u, Math.min(u.r, .8)); }
   }
   fly(s, dt) {
     if (s.home) { // Tir guidé : il attend la fin d'une roulade s'il le faut, et ne s'arrête que si la cible meurt ou est téléportée.
@@ -316,17 +339,23 @@ export class Sim {
       if (d <= q + u.r + s.r) { s.x = u.x; s.y = u.y; if (!this.hittable(u)) return; this.hurt(u, s.dmg, s.src); this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), 0); return true; }
       s.x += (u.x - s.x) / d * q; s.y += (u.y - s.y) / d * q; return;
     }
+    if (s.ret) { // Carte sur le retour : elle suit son maître et touche encore.
+      const h = s.src, q = s.v * dt, d = Math.hypot(h.x - s.x, h.y - s.y); s.left -= q; if (s.left <= 0 || d < q + h.r || h.dead || h.out || h.tp !== s.tp) { this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), 0); return true; }
+      s.x += (h.x - s.x) / d * q; s.y += (h.y - s.y) / d * q; for (const u of [...this.units.values()]) if (this.foe(h, u) && !s.hit.has(u.id) && this.near(h, u, s.x, s.y, u.r + s.r + .15)) { s.hit.add(u.id); this.hurt(u, s.dmg, h); } return;
+    }
     const d = s.v * dt; let n = Math.ceil(d / .5);
     while (n--) {
-      const q = d / Math.ceil(d / .5); s.x += s.dx * q; s.y += s.dy * q; s.left -= q; const v = cellAt(s.x, s.y); let end = s.left <= 0 || v === 1 || v === 9;
+      const q = d / Math.ceil(d / .5); s.x += s.dx * q; s.y += s.dy * q; s.left -= q; const v = cellAt(s.x, s.y); let end = s.left <= 0 || v === 1 || v === 9 || this.zones.some(z => z.wall && z.src.team !== s.team && wallAt(z, s.x, s.y));
+      if (s.mend) for (const a of this.heroes) if (a.team === s.team && a !== s.src && !a.dead && !a.out && !s.hit.has('a' + a.id) && Math.hypot(a.x - s.x, a.y - s.y) < a.r + s.r + .3) { s.hit.add('a' + a.id); this.heal(a, s.dmg * s.mend); }
       if (!end) for (const u of this.units.values()) if (u.team !== s.team && !s.hit.has(u.id) && this.near(s.src, u, s.x, s.y, u.r + s.r + (isHero(u) && isHero(s.src) ? .15 : 0))) {
         if (!this.hittable(u)) { this.dodged(s.src, u); continue; }
         s.hit.add(u.id); if (!s.splash) { this.hurt(u, s.dmg, s.src); if (s.stun) this.stun(u, s.stun); if (s.poison) { u.pois = 4; u.poisN = s.poison; u.poisS = s.src; } }
         if (!s.pierce) { end = true; break; }
       }
-      if (end) { this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), s.splash); if (s.splash) this.area(s.src, s.x, s.y, s.splash, s.dmg, { slow: s.slow }); return true; }
+      if (end) { this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), s.splash); if (s.splash) this.area(s.src, s.x, s.y, s.splash, s.dmg, { slow: s.slow }); if (s.boom) this.comeback(s); return true; }
     }
   }
+  comeback(s) { const h = s.src, a = Math.atan2(h.y - s.y, h.x - s.x), b = { ...s, id: this.next++, ret: 1, left: 40, dmg: s.dmg * s.boom, hit: new Set(), tp: h.tp }; this.fresh.push(b); this.ev('s', b.id, +b.x.toFixed(1), +b.y.toFixed(1), +a.toFixed(3), b.v, 40, b.look, -1, h.id); }
   push() { // Les corps se repoussent un peu ; un héros joué à distance garde sa place, c'est l'autre qui bouge.
     const a = [...this.units.values()].filter(u => u.key !== 'coeur' && !(u.dead || u.out) && (!this.frozen || isHero(u) || u.own >= 0));
     for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
@@ -335,7 +364,7 @@ export class Sim {
       if (!fp) { p.x -= ux * w; p.y -= uy * w; collide(p, Math.min(p.r, .9)); } if (!fq) { q.x += ux * w; q.y += uy * w; collide(q, Math.min(q.r, .9)); }
     }
   }
-  status(u, dt) { for (const k of ['stun', 'slow', 'frog', 'guard', 'titan', 'invul', 'hid', 'cdA', 'cdS', 'cdR', 'roll', 'whirl', 'rage', 'phx', 'parry', 'blade']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt); if (u.pois > 0) { const b = Math.ceil(u.pois); u.pois -= dt; if (Math.ceil(u.pois) < b) this.hurt(u, u.poisN, u.poisS); } }
+  status(u, dt) { for (const k of ['stun', 'slow', 'frog', 'guard', 'titan', 'invul', 'hid', 'cdA', 'cdS', 'cdR', 'roll', 'whirl', 'rage', 'phx', 'parry', 'blade', 'stone', 'shT']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt); if (u.shield > 0 && !(u.shT > 0)) u.shield = 0; if (u.pois > 0) { const b = Math.ceil(u.pois); u.pois -= dt; if (Math.ceil(u.pois) < b) this.hurt(u, u.poisN, u.poisS); } }
   hero(h, dt) {
     if (h.dead) { h.dead -= dt; if (h.dead <= 0) { h.dead = 0; this.home(h); h.invul = 1.5; } return; }
     if (h.out) return;
@@ -441,7 +470,7 @@ export class Sim {
     if (d < c.atk.range && see && !this.hidden(t, h)) {
       const ax = t.x - h.x, ay = t.y - h.y, e = (R() - .5) * .22, l = Math.hypot(ax, ay) || 1, ca = Math.cos(e), sa = Math.sin(e), rx = (ax * ca - ay * sa) / l, ry = (ax * sa + ay * ca) / l; this.attack(h, rx, ry);
       const big = isHero(t) || t.hp > c.atk.dmg * this.mult(h) * 4;
-      const use = s => s.k === 'parry' ? d < 4.5 && this.t - h.hurt < .6 : s.k === 'blink' ? d < s.r - 1 : s.k === 'reap' ? d < s.r - .5 && t.hp < t.mhp * .35 : s.k === 'portal' ? d < 2.8 : s.k === 'rewind' ? h.past?.length > 8 && h.past[0].hp - h.hp > h.mhp * .22 : s.k === 'rebirth' ? h.hp < h.mhp * .55 : s.k === 'guard' || s.k === 'wall' ? h.hp < h.mhp * .6 || this.heroes.some(a => a.team === h.team && !a.dead && !a.out && dist(a, h) < 7 && a.hp < a.mhp * .5) : ['nova', 'taunt', 'whirl', 'drain', 'dome'].includes(s.k) ? d < s.r - .5 : s.k === 'dash' ? d < s.dist && h.hp > h.mhp * .35 : big;
+      const al = this.mate(h), use = s => s.k === 'rampart' ? d < 6 && R() < .5 : s.k === 'golem' ? d < 5 : s.k === 'guardfly' ? h.hp < h.mhp * .7 || (al && !al.dead && !al.out && al.hp < al.mhp * .7) : s.k === 'revive' ? (al && (al.dead || al.out)) || h.hp < h.mhp * .4 : s.k === 'decoy' ? h.hp < h.mhp * .75 : s.k === 'mirage' ? d < 9 : s.k === 'parry' ? d < 4.5 && this.t - h.hurt < .6 : s.k === 'blink' ? d < s.r - 1 : s.k === 'reap' ? d < s.r - .5 && t.hp < t.mhp * .35 : s.k === 'portal' ? d < 2.8 : s.k === 'rewind' ? h.past?.length > 8 && h.past[0].hp - h.hp > h.mhp * .22 : s.k === 'rebirth' ? h.hp < h.mhp * .55 : s.k === 'guard' || s.k === 'wall' ? h.hp < h.mhp * .6 || this.heroes.some(a => a.team === h.team && !a.dead && !a.out && dist(a, h) < 7 && a.hp < a.mhp * .5) : ['nova', 'taunt', 'whirl', 'drain', 'dome'].includes(s.k) ? d < s.r - .5 : s.k === 'dash' ? d < s.dist && h.hp > h.mhp * .35 : big;
       if (isHero(t) && h.cdR <= 0 && R() < .01) return void this.roll(h, -ry * B.str, rx * B.str);
       const rg = s => s.range || 8, k = s => Math.min(1, (d + t.r) / rg(s));
       if (h.cdS <= 0 && R() < .04 && use(c.s)) this.cast(h, 1, ...(c.s.k === 'portal' ? [-rx, -ry] : [rx * k(c.s), ry * k(c.s)])); else if (h.sup >= 100 && R() < .03 && big && use(c.u)) this.cast(h, 2, rx * k(c.u), ry * k(c.u));
@@ -454,7 +483,7 @@ export class Sim {
       if (up.length) { B.buy = this.t; this.become(h, pick(up.filter(i => rankOf(i) === top))); return void (B.t = 0); }
     }
     if (this.step === P.PREP || (this.step === P.FARM && this.atHome(h))) if (!save && this.t - (B.buy || 0) > 2) { B.buy = this.t; const opts = [0, 1, 2, 3].filter(i => priceOf(i, team.up[i]) <= h.gold); const H = this.hearts[h.team]; if (opts.length) this.buy(h, H.hp < H.mhp * .5 && opts.includes(2) ? 2 : pick(opts)); }
-    if (this.step === P.FIGHT) { let b = null, s = 1e9; for (const u of this.units.values()) if (this.foe(h, u) && !(this.hidden(u, h) && dist(u, h) > 9)) { const v = dist(h, u) + (isHero(u) ? u.hp / u.mhp * 4 : 3); if (v < s) { s = v; b = u; } } B.goal = b ? { u: b } : null; return; }
+    if (this.step === P.FIGHT) { let b = null, s = 1e9; for (const u of this.units.values()) if (this.foe(h, u) && !(this.hidden(u, h) && dist(u, h) > 9)) { const v = dist(h, u) + (isHero(u) ? u.hp / u.mhp * 4 : u.key === 'double' ? 2 : 3); if (v < s) { s = v; b = u; } } B.goal = b ? { u: b } : null; return; }
     if (!this.playing) return void (B.goal = null);
     const low = h.hp / h.mhp, b0 = base(h.team), mine = this.hearts[h.team];
     if (B.flee && low < .85) { B.goal = { k: 'go', x: b0.x, y: h.slot * 2 - 1 }; return; } B.flee = 0;
@@ -483,7 +512,7 @@ export class Sim {
   snap(full, evs = [], sent = null) {
     const u = []; for (const x of this.units.values()) if (!isHero(x)) { const p = this.packUnit(x); if (sent) { const s = p.join(); if (!full && sent.get(x.id) === s) continue; sent.set(x.id, s); } u.push(p); }
     if (sent) for (const g of this.gone) sent.delete(g[0]);
-    return { t: +this.t.toFixed(3), F: full ? 1 : 0, p: [this.stage, this.step, +this.left.toFixed(1), this.winner], g: this.teams.map(t => [t.wins, ...t.up, Math.ceil(t.boss)]), h: this.heroes.map(h => this.packHero(h)), u, x: this.gone.map(g => g[0]), z: this.zones.map(z => [z.id, z.look, +z.x.toFixed(1), +z.y.toFixed(1), z.r, z.src.team]), v: evs };
+    return { t: +this.t.toFixed(3), F: full ? 1 : 0, p: [this.stage, this.step, +this.left.toFixed(1), this.winner], g: this.teams.map(t => [t.wins, ...t.up, Math.ceil(t.boss)]), h: this.heroes.map(h => this.packHero(h)), u, x: this.gone.map(g => g[0]), z: this.zones.map(z => [z.id, z.look, +z.x.toFixed(1), +z.y.toFixed(1), z.r, z.src.team, ...(z.wall ? [+z.a.toFixed(2)] : [])]), v: evs };
   }
   // Un autre téléphone reprend la partie à partir du dernier état reçu.
   static restore(seats, V) {
@@ -496,4 +525,4 @@ export class Sim {
   }
 }
 const KEYS = ['COUNT', 'FARM', 'PREP', 'INTRO', 'FIGHT', 'RESULT', '', 'END'];
-const flags = u => (u.stun > 0 ? 1 : 0) | (u.slow > 0 || u.pois > 0 ? 2 : 0) | (u.frog > 0 ? 4 : 0) | (u.guard > 0 ? 8 : 0) | (u.titan > 0 ? 16 : 0) | (u.invul > 0 ? 32 : 0) | (u.hid > 0 ? 64 : 0) | (u.out ? 128 : 0) | (u.mv ? 512 : 0) | (u.act ? 1024 : 0) | (u.whirl > 0 ? 2048 : 0) | (u.rage > 0 ? 4096 : 0) | (u.phx > 0 ? 8192 : 0) | (u.parry > 0 ? 16384 : 0) | (u.blade > 0 ? 32768 : 0);
+const flags = u => (u.stun > 0 ? 1 : 0) | (u.slow > 0 || u.pois > 0 ? 2 : 0) | (u.frog > 0 ? 4 : 0) | (u.guard > 0 ? 8 : 0) | (u.titan > 0 ? 16 : 0) | (u.invul > 0 ? 32 : 0) | (u.hid > 0 ? 64 : 0) | (u.out ? 128 : 0) | (u.mv ? 512 : 0) | (u.act ? 1024 : 0) | (u.whirl > 0 ? 2048 : 0) | (u.rage > 0 ? 4096 : 0) | (u.phx > 0 ? 8192 : 0) | (u.parry > 0 ? 16384 : 0) | (u.blade > 0 ? 32768 : 0) | (u.stone > 0 ? 65536 : 0) | (u.shield > 0 ? 131072 : 0);
