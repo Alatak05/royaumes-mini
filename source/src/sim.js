@@ -217,7 +217,7 @@ export class Sim {
   shoot(src, s, a, dmg, home = null) {
     const n = s.count || 1;
     for (let i = 0; i < n; i++) {
-      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set(), home, tp: home?.tp, boom: s.boom && isHero(src) ? s.boom : 0 }; if (home) sh.left = 60;
+      const b = a + (i - (n - 1) / 2) * (s.fan || 0), sh = { id: this.next++, x: src.x + Math.cos(b) * src.r, y: src.y + Math.sin(b) * src.r, dx: Math.cos(b), dy: Math.sin(b), v: s.v, left: s.range + (isHero(src) || s.boom ? 0 : 2), dmg, splash: s.splash || 0, src, team: src.team, pierce: s.pierce, stun: s.stun || 0, r: s.r > .4 && isHero(src) ? s.r : .32, look: s.look, slow: s.slow || 0, poison: s.poison ? s.poison * src.mul : 0, hit: new Set(), home, tp: home?.tp, boom: s.boom || 0 }; if (home) sh.left = 60;
       this.shots.push(sh); this.ev('s', sh.id, +sh.x.toFixed(1), +sh.y.toFixed(1), +b.toFixed(3), sh.v, sh.left, sh.look, isHero(src) ? src.id : -1, home ? home.id : -1);
     }
   }
@@ -343,7 +343,7 @@ export class Sim {
       s.x += (u.x - s.x) / d * q; s.y += (u.y - s.y) / d * q; return;
     }
     if (s.ret) { // Carte sur le retour : elle suit son maître et touche encore.
-      const h = s.src, q = s.v * dt, d = Math.hypot(h.x - s.x, h.y - s.y); s.left -= q; if (s.left <= 0 || d < q + h.r || h.dead || h.out || h.tp !== s.tp) { this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), 0); return true; }
+      const h = s.src, q = s.v * dt, d = Math.hypot(h.x - s.x, h.y - s.y); s.left -= q; if (s.left <= 0 || d < q + h.r || h.dead || h.out || (h.key && !this.units.has(h.id)) || h.tp !== s.tp) { this.ev('x', s.id, +s.x.toFixed(1), +s.y.toFixed(1), 0); return true; }
       s.x += (h.x - s.x) / d * q; s.y += (h.y - s.y) / d * q; for (const u of [...this.units.values()]) if (this.foe(h, u) && !s.hit.has(u.id) && this.near(h, u, s.x, s.y, u.r + s.r + .15)) { s.hit.add(u.id); this.hurt(u, s.dmg, h); } return;
     }
     const d = s.v * dt; let n = Math.ceil(d / .5);
@@ -450,7 +450,7 @@ export class Sim {
   }
   swing(u, k, t) {
     if (u.cd > 0) return; u.cd = k.cd * (u.slow > 0 ? 1.4 : 1); u.an = (u.an + 1) % 100; u.ang = Math.atan2(t.y - u.y, t.x - u.x); u.lastFire = this.t;
-    u.act = { t: k.range ? .18 : .22, f: () => { const mul = u.mul; if (k.range) { this.shoot(u, k, Math.atan2(t.y - u.y, t.x - u.x), k.dmg * mul, u.key === 'coeur' ? t : null); } else if (this.units.has(t.id) && dist(u, t) < k.reach + u.r + t.r + .7) this.hurt(t, k.dmg * mul, u); } };
+    u.act = { t: k.quick ? 0 : k.range ? .18 : .22, f: () => { const mul = u.mul; if (k.range) { this.shoot(u, k, Math.atan2(t.y - u.y, t.x - u.x), k.dmg * mul, u.key === 'coeur' ? t : null); } else if (this.units.has(t.id) && dist(u, t) < k.reach + u.r + t.r + .7) this.hurt(t, k.dmg * mul, u); } };
   }
   special(u, s, t) {
     u.alt = !u.alt; const a = Math.atan2(t.y - u.y, t.x - u.x); u.sp = s.cd; u.ang = a; u.lastFire = this.t; u.an = (u.an + 1) % 100; const X = +u.x.toFixed(1), Y = +u.y.toFixed(1);
